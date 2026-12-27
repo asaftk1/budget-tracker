@@ -1,103 +1,95 @@
-import { AlertCircle, Pencil, Trash2, TrendingDown, TrendingUp, Undo2 } from 'lucide-react';
-import { getAgorot } from '../lib/money';
-import { isRefund } from '../lib/summaries';
-import { TYPE } from '../constants';
-import { cn } from '../lib/utils';
-import Money from './Money';
+import { AlertCircle, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { Button } from './ui/button';
+import Bidi from './Bidi';
+import { TransactionAmount } from './Money';
+import { formatDay } from '../lib/formatDate';
+import { isRefund, purchaseDay, transactionName } from '../lib/transactions';
+import { SOURCE_LABELS } from '../constants';
 
-// One transaction, rendered either as a mobile card (variant "card") or as a desktop
-// table row (variant "table"). The two variants share the same data and actions.
-//   index: row position, used for zebra striping in the table variant.
-// Type is shown as a badge (colour, icon and word); amounts stay neutral so colour is never
-// the only carrier of the type.
-
-// 36px hit area for icon-only buttons.
-const ICON_BUTTON = 'inline-flex size-9 shrink-0 items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelete, onMissingCategory }) {
-  const refund = isRefund(tx);
-  const isIncome = tx.type === TYPE.INCOME && !refund;
-  const TypeIcon = refund ? Undo2 : isIncome ? TrendingUp : TrendingDown;
-
-  const merchantLabel = tx.merchant || tx.description || <span className="font-normal text-muted-foreground">ללא שם</span>;
-  const amount = <Money agorot={getAgorot(tx)} />;
-
-  const typeBadge = (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-        isIncome ? 'bg-income-soft text-income' : 'bg-muted text-expense'
-      )}
-    >
-      <TypeIcon size={12} aria-hidden="true" />{refund ? 'זיכוי' : tx.type}
+// One transaction: a compact row on phones (variant "card", inside a list) or a table row (variant
+// "table"). Both say the same: what it was, the day it was bought, its category, the card and the signed
+// amount. The sign tells an expense from income, so colour is never the only carrier.
+//   year: "YYYY"; the year is added to the date only when it is another one (installments can be old)
+export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) {
+  const name = transactionName(tx);
+  const day = formatDay(purchaseDay(tx), year);
+  const source = SOURCE_LABELS[tx.source];
+  const refund = isRefund(tx) && (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+      <Undo2 size={12} aria-hidden="true" />זיכוי
+    </span>
+  );
+  // An entry named by its category does not repeat it.
+  const category = tx.category === name ? null : tx.category;
+  const missingCategory = (
+    <span className="font-medium text-warning">
+      <AlertCircle size={14} className="me-1 inline align-[-2px]" aria-hidden="true" />ללא קטגוריה
     </span>
   );
 
-  const actions = (
-    <>
-      <button
-        type="button"
-        onClick={() => onEdit(tx)}
-        className={cn(ICON_BUTTON, 'text-muted-foreground hover:bg-muted hover:text-foreground')}
-        aria-label="ערוך פעולה"
-      >
-        <Pencil size={16} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={() => onDelete(tx.id)}
-        className={cn(ICON_BUTTON, 'text-danger hover:bg-danger-soft')}
-        aria-label="מחק פעולה"
-      >
-        <Trash2 size={16} aria-hidden="true" />
-      </button>
-    </>
-  );
-
-  const missingCategoryButton = (title) => (
-    <button
-      type="button"
-      onClick={() => onMissingCategory(tx)}
-      className={cn(ICON_BUTTON, 'text-warning hover:bg-warning-soft')}
-      title={title}
-      aria-label={title}
-    >
-      <AlertCircle size={18} aria-hidden="true" />
-    </button>
-  );
-
   if (variant === 'card') {
+    // The least important comes last: a long line is cut there.
+    const details = [day, tx.category ? category : missingCategory, source].filter(Boolean);
     return (
-      <div className="rounded-card border bg-card p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 text-sm font-semibold text-foreground">{merchantLabel}</div>
-          <span className="shrink-0 text-base font-semibold text-foreground">{amount}</span>
-        </div>
-        <div className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-          {tx.category || '—'}
-          {!tx.category && missingCategoryButton('לא נמצאה קטגוריה, לחץ להשלמה')}
-        </div>
-        <div className="mt-3 flex items-center justify-between">
-          {typeBadge}
-          <div className="flex items-center">{actions}</div>
-        </div>
-      </div>
+      <li>
+        <button
+          type="button"
+          onClick={() => onEdit(tx)}
+          className="flex min-h-14 w-full items-center gap-3 px-card py-2 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <Bidi className="truncate font-medium">{name}</Bidi>
+              {refund}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {details.map((detail, i) => <span key={i}>{i > 0 && ' · '}{detail}</span>)}
+            </span>
+          </span>
+          <TransactionAmount tx={tx} className="min-w-[6.5rem] shrink-0 text-end font-semibold" />
+        </button>
+      </li>
     );
   }
 
+  const handleDelete = (event) => {
+    // The row is about to go. Hand the focus to the next one, so a keyboard user keeps the place.
+    const row = event.currentTarget.closest('tr');
+    (row.nextElementSibling ?? row.previousElementSibling)?.querySelector('[data-delete]')?.focus();
+    onDelete(tx);
+  };
+
   return (
-    <tr className={cn('transition-colors hover:bg-muted', index % 2 === 0 && 'bg-canvas')}>
-      <td className="truncate px-3 py-2 text-sm font-semibold text-foreground">{merchantLabel}</td>
-      <td className="px-3 py-2 text-sm text-foreground">
-        <div className="flex items-center gap-1">
-          <span className="truncate">{tx.category || '—'}</span>
-          {!tx.category && missingCategoryButton('לא נמצאה קטגוריה')}
+    <tr className="h-11 border-b transition-colors last:border-b-0 hover:bg-muted">
+      <td className="whitespace-nowrap px-3 text-muted-foreground">{day}</td>
+      <td className="px-3">
+        <div className="flex items-center gap-2">
+          <Bidi className="truncate font-medium">{name}</Bidi>
+          {refund}
         </div>
       </td>
-      <td className="px-3 py-2 text-sm font-medium text-foreground">{amount}</td>
-      <td className="px-3 py-2">{typeBadge}</td>
-      <td className="px-3 py-2">
-        <div className="flex items-center justify-end gap-1">{actions}</div>
+      <td className="truncate px-3">
+        {tx.category ? category : (
+          <button
+            type="button"
+            onClick={() => onEdit(tx)}
+            className="rounded-control underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {missingCategory}
+          </button>
+        )}
+      </td>
+      <td className="px-3 text-muted-foreground">{source}</td>
+      <td className="px-3"><TransactionAmount tx={tx} className="font-semibold" /></td>
+      <td className="px-1">
+        <div className="flex justify-end">
+          <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`עריכת ${name}`} onClick={() => onEdit(tx)}>
+            <Pencil size={16} aria-hidden="true" />
+          </Button>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-danger" data-delete="" aria-label={`מחיקת ${name}`} onClick={handleDelete}>
+            <Trash2 size={16} aria-hidden="true" />
+          </Button>
+        </div>
       </td>
     </tr>
   );

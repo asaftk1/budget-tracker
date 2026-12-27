@@ -48,6 +48,11 @@ describe('PageState', () => {
     expect(c.textContent).not.toContain('content');
   });
 
+  test('empty: what to do next can come with the message', async () => {
+    const c = await render({ isEmpty: true, emptyMessage: 'nothing yet', emptyActions: <button>add</button> });
+    expect(c.querySelector('button').textContent).toBe('add');
+  });
+
   test('data and no error: just the content, no status and no alert', async () => {
     const c = await render({ hasData: true });
     expect(c.textContent).toBe('content');

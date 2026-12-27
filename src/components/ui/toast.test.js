@@ -45,6 +45,43 @@ describe('toasts', () => {
     expect(region().textContent).toBe('Second');
   });
 
+  test('what waits for the end of the message happens then, unless the action was pressed first', async () => {
+    const [kept, undone] = [jest.fn(), jest.fn()];
+    await show({ message: 'First', actionLabel: 'Undo', onAction: jest.fn(), onTimeout: undone });
+    await click(document.querySelector('[role=status] button'));
+    await show({ message: 'Second', actionLabel: 'Undo', onAction: jest.fn(), onTimeout: kept });
+    await wait(6000);
+    expect(undone).not.toHaveBeenCalled();
+    expect(kept).toHaveBeenCalledTimes(1);
+  });
+
+  describe('Ctrl+Z', () => {
+    const press = (init, target = document.body) => act(async () => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: 'z', ctrlKey: true, bubbles: true, cancelable: true, ...init }));
+    });
+
+    test('presses the newest action, then the one before it', async () => {
+      const calls = [];
+      await show({ message: 'First', actionLabel: 'Undo', onAction: () => calls.push('first') });
+      await show({ message: 'Second', actionLabel: 'Undo', onAction: () => calls.push('second') });
+      await show({ message: 'No action' });
+      await press();
+      await press({ ctrlKey: false, metaKey: true, key: 'ז' });
+      await press();
+      expect(calls).toEqual(['second', 'first']);
+      expect(region().textContent).toBe('No action');
+    });
+
+    test('is left to the browser while typing in a field', async () => {
+      const undo = jest.fn();
+      await show({ message: 'First', actionLabel: 'Undo', onAction: undo });
+      document.body.insertAdjacentHTML('beforeend', '<input id="field">');
+      await press({}, document.getElementById('field'));
+      await press({ ctrlKey: false });
+      expect(undo).not.toHaveBeenCalled();
+    });
+  });
+
   test('messages shown one after the other each keep their full time', async () => {
     await show({ message: 'First' });
     await wait(3000);

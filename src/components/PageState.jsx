@@ -33,10 +33,11 @@ const reloadPage = () => window.location.reload();
 //   error     Hebrew message from the provider. With no data it replaces the content; when data had
 //             already loaded it shows above the content, which stays visible.
 //   hasData   whether any data is available to show
-//   isEmpty   the loaded data is empty: show emptyMessage instead of the content
+//   isEmpty   the loaded data is empty: show emptyMessage, and emptyActions (buttons) if given, instead
+//             of the content
 //   onRetry   what the "try again" button does; by default it reloads the page, which starts the
 //             data listeners again. No data logic lives here.
-export default function PageState({ loading, error, hasData, isEmpty, emptyMessage, onRetry = reloadPage, children }) {
+export default function PageState({ loading, error, hasData, isEmpty, emptyMessage, emptyActions, onRetry = reloadPage, children }) {
   if (loading) {
     return (
       <div aria-busy="true">
@@ -67,6 +68,7 @@ export default function PageState({ loading, error, hasData, isEmpty, emptyMessa
     return (
       <StateMessage icon={Inbox}>
         <p role="status" className="text-muted-foreground">{emptyMessage}</p>
+        {emptyActions && <div className="flex flex-wrap justify-center gap-3">{emptyActions}</div>}
       </StateMessage>
     );
   }

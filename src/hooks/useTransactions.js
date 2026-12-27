@@ -1,5 +1,6 @@
-// Firestore access for the transactions page: the write operations (live data comes from DataContext).
-// UI concerns (dialogs, alerts, form state) stay in the component.
+// Firestore access for transactions: the write operations (live data comes from DataContext).
+// UI concerns (dialogs, form state) stay in the components. The one exception is the undo message of a
+// delete, because the delete itself waits for it.
 import { db } from '../firebase';
 import {
   collection,
@@ -15,9 +16,13 @@ import {
 } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { useData } from '../contexts/DataContext';
+import { useToast } from '../components/ui/toast';
+import Bidi from '../components/Bidi';
+import Money from '../components/Money';
 import { normalizeMerchantName } from '../lib/categorize';
 import { chunk, MAX_BATCH_SIZE } from '../lib/transactionId';
-import { toAgorot, fromAgorot } from '../lib/money';
+import { getAgorot, toAgorot, fromAgorot } from '../lib/money';
+import { transactionName } from '../lib/transactions';
 import { categoryKey, cleanCategoryName, hasCategory, resolveCategory } from '../lib/categories';
 
 // Map<normalizedMerchant, category> of the user's saved merchant categories.
@@ -86,7 +91,8 @@ export const commitTransactions = async (pending, onChunkError) => {
 
 export default function useTransactions() {
   // Live data comes from the shared provider; this hook adds the write operations.
-  const { transactions, categories, loading, error, getTransactions } = useData();
+  const { transactions, categories, loading, error, getTransactions, setHidden } = useData();
+  const showToast = useToast();
 
   // Create or update a transaction from the add/edit form. Adds the category to the user's
   // category list if it is new. Returns false when nobody is signed in (nothing is written),
@@ -143,18 +149,28 @@ export default function useTransactions() {
     if (!inUse) await deleteDoc(doc(db, 'categories', newCategory.id));
   };
 
-  const deleteTransaction = (id) => deleteDoc(doc(db, 'transactions', id));
-
-  // Set the category of an existing transaction and remember it for the merchant.
-  // Returns false when nobody is signed in (nothing is written).
-  const updateTransactionCategory = async (tx, category) => {
-    const auth = getAuth();
-    const user = auth.currentUser;
-    if (!user) return false;
-
-    await updateDoc(doc(db, 'transactions', tx.id), { category });
-    await saveMerchantCategory(user.uid, tx.merchant, category, null);
-    return true;
+  // Delete a transaction with time to change your mind. It disappears from every page and total at once,
+  // and the document is deleted when the undo message closes. This keeps working when the page that asked
+  // for it is gone; closing the tab before that leaves the transaction as it was.
+  const deleteTransaction = (tx) => {
+    const label = <><Bidi>{transactionName(tx)}</Bidi> · <Money agorot={getAgorot(tx)} /></>;
+    setHidden(tx.id, true);
+    showToast({
+      message: <>נמחקה: {label}</>,
+      actionLabel: 'ביטול',
+      onAction: () => setHidden(tx.id, false),
+      onTimeout: async () => {
+        try {
+          // It may be gone already, deleted on another device or by undoing the add that created it.
+          const exists = getTransactions().some(({ id }) => id === tx.id);
+          if (exists) await deleteDoc(doc(db, 'transactions', tx.id));
+        } catch (e) {
+          console.error('Failed to delete transaction', e);
+          showToast({ message: <>המחיקה נכשלה והפעולה חזרה לרשימה: {label}</> });
+        }
+        setHidden(tx.id, false);
+      },
+    });
   };
 
   return {
@@ -165,6 +181,5 @@ export default function useTransactions() {
     saveTransaction,
     undoAdd,
     deleteTransaction,
-    updateTransactionCategory,
   };
 }

@@ -13,7 +13,7 @@ section wins). The user approved the direction and the decisions here.
 | 1. Design tokens and shared components | done |
 | 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | done |
 | 3. Add-expense dialog | done, approved |
-| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | in progress |
+| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | done |
 | 5. Home screen, then **stop and show before/after screenshots** | |
 | 6. Navigation and mobile bottom bar | |
 | 7. Import dialog, categories, analytics, login, polish | |
@@ -103,8 +103,27 @@ section wins). The user approved the direction and the decisions here.
   email and `amountAgorot`. Nothing has to be deployed for it.
 - Without a connection Firestore holds the write and gives no answer, so after 4 seconds the dialog explains
   that it is waiting.
-- `TransactionRow` names a manual entry by its description. Entries without one still say "ללא שם"; step 4
-  changes that.
+- For an imported transaction the form shows the merchant, the card and the purchase date at the top, and the date
+  field is only the date it counts in. The other type is called "זיכוי".
+- Delete is in the form too, and is undoable like everywhere.
+
+### Transactions list
+
+- `lib/transactions.js` has the facts about one transaction: `monthOf` (the month it counts in, from `date`),
+  `purchaseDay` (`originalDate`, else `date`), `sortByPurchaseDay`, `isRefund`, `transactionName` (merchant, else
+  description, else category). `lib/months.js` handles months as "YYYY-MM" strings.
+- The month view is oldest purchase first, like a statement. Text or a date range searches every month, newest
+  first; the range goes by the purchase date. A category only narrows the chosen month.
+- `MonthContext` holds the chosen month for the list and the home screen. `MonthStepper` is its control.
+- `TransactionRow` is a one-button row on phones (tapping opens the form) and a table row on wider screens.
+- **Undo delete:** `deleteTransaction(tx)` in `useTransactions` hides the transaction through `setHidden` in
+  `DataContext`, so every page and total changes at once, and deletes the document in the `onTimeout` of the
+  undo message. Both live above the router, so it survives navigation, and each delete has its own message and
+  time. Ctrl+Z presses the newest undo. Closing the tab within the 6 seconds leaves the transaction in place.
+- The missing-category dialog is gone: "ללא קטגוריה" opens the form, which suggests categories, keeps what was
+  typed when a save fails, and remembers the choice for the merchant.
+- The import dialog moved to `components/ImportDialog.jsx` with its logic unchanged (step 7 redesigns it).
+- `Bidi` wraps names of merchants and categories, so "IKEA ראשון לציון" reads in the right order.
 
 ### For the Phase 3 proposals (do not build yet)
 

@@ -5,6 +5,7 @@ import './index.css';
 
 import { AuthProvider } from './contexts/AuthContext';
 import { DataProvider } from './contexts/DataContext';
+import { MonthProvider } from './contexts/MonthContext';
 import { ToastProvider } from './components/ui/toast';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
@@ -13,7 +14,9 @@ root.render(
     <ToastProvider>
       <AuthProvider>
         <DataProvider>
-          <App />
+          <MonthProvider>
+            <App />
+          </MonthProvider>
         </DataProvider>
       </AuthProvider>
     </ToastProvider>

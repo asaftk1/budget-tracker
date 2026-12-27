@@ -19,3 +19,14 @@ export function formatLongDate(isoDate) {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(isoDate) ? `${isoDate}T00:00:00Z` : NaN);
   return Number.isNaN(date.getTime()) ? '' : LONG_DATE.format(date);
 }
+
+const SHORT_DAY = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const SHORT_DAY_WITH_YEAR = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+// "2026-11-03" -> "3 בנוב׳", and "20 בנוב׳ 2025" when the year is not the expected one ("YYYY"): an
+// installment can go back to a purchase from last year.
+export function formatDay(day, expectedYear) {
+  if (!day) return '';
+  const format = day.startsWith(expectedYear) ? SHORT_DAY : SHORT_DAY_WITH_YEAR;
+  return format.format(new Date(`${day}T00:00:00Z`));
+}

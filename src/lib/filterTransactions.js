@@ -1,20 +1,16 @@
+import { UNCATEGORIZED } from '../constants';
 import { categoryKey } from './categories';
+import { purchaseDay } from './transactions';
 
 // Search filter for the transactions page.
 //   filters: { text, category, from, to }
 //     text      case-insensitive substring over merchant, description and category
-//     category  the same category as this name (case and spacing ignored)
-//     from, to  inclusive "YYYY-MM-DD" bounds; either may be empty
-// Dates are compared as strings. A Date object would shift a plain calendar date across the
-// timezone boundary, and "YYYY-MM-DD" strings sort in calendar order.
+//     category  the same category as this name (case and spacing ignored); UNCATEGORIZED finds the
+//               transactions that have none
+//     from, to  inclusive "YYYY-MM-DD" bounds on the day of the purchase, the date the list shows;
+//               either may be empty
 
 export const EMPTY_FILTERS = { text: '', category: '', from: '', to: '' };
-
-// "YYYY-MM-DD" for a stored date (a plain date or an ISO timestamp), or null when it has none.
-export function dayKey(date) {
-  const match = typeof date === 'string' ? date.match(/^(\d{4}-\d{2}-\d{2})(?:$|T|\s)/) : null;
-  return match ? match[1] : null;
-}
 
 const norm = (value) => categoryKey(value);
 
@@ -35,7 +31,7 @@ export function filterTransactions(transactions, filters) {
   if (!text && !category && !from && !to) return transactions || [];
 
   return (transactions || []).filter((tx) => {
-    if (category && norm(tx.category) !== category) return false;
+    if (category && (norm(tx.category) || norm(UNCATEGORIZED)) !== category) return false;
 
     if (text) {
       const haystack = [tx.merchant, tx.description, tx.category].map(norm);
@@ -43,7 +39,7 @@ export function filterTransactions(transactions, filters) {
     }
 
     if (from || to) {
-      const key = dayKey(tx.date);
+      const key = purchaseDay(tx);
       if (!key) return false;
       if (from && key < from) return false;
       if (to && key > to) return false;

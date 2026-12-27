@@ -1,6 +1,4 @@
-import {
-  summarizeTransactions, groupTransactionsByDate, groupTransactionsByDay, monthKeyOf, isRefund, rankCategories,
-} from './summaries';
+import { summarizeTransactions, monthKeyOf, rankCategories } from './summaries';
 import { sumAgorot, sumAgorotBy, getAgorot } from './money';
 import { SOURCE, TYPE, UNCATEGORIZED } from '../constants';
 
@@ -114,78 +112,6 @@ describe('summarizeTransactions', () => {
   });
 });
 
-describe('groupTransactionsByDate', () => {
-  const tx = (id, date) => ({ id, date });
-
-  test('groups one month by day and keeps input order inside a day', () => {
-    const result = groupTransactionsByDate(
-      [tx('a', '2025-03-05'), tx('b', '2025-03-05'), tx('c', '2025-03-09'), tx('d', '2025-04-01')],
-      '2025-03'
-    );
-    expect(Object.keys(result)).toEqual(['2025-03-05', '2025-03-09']);
-    expect(result['2025-03-05'].map((t) => t.id)).toEqual(['a', 'b']);
-  });
-
-  test('orders the days chronologically whatever the input order', () => {
-    const result = groupTransactionsByDate(
-      [tx('a', '2026-06-29'), tx('b', '2026-06-10'), tx('c', '2026-06-05'), tx('d', '2026-06-01'), tx('e', '2026-06-03')],
-      '2026-06'
-    );
-    expect(Object.keys(result)).toEqual(['2026-06-01', '2026-06-03', '2026-06-05', '2026-06-10', '2026-06-29']);
-  });
-
-  test('skips missing and invalid dates; no month selected selects nothing', () => {
-    const items = [tx('a', ''), tx('b', undefined), tx('c', 'garbage'), tx('d', '2025-03-05')];
-    expect(Object.keys(groupTransactionsByDate(items, '2025-03'))).toEqual(['2025-03-05']);
-    expect(groupTransactionsByDate(items, '')).toEqual({});
-    expect(groupTransactionsByDate(undefined, '2025-03')).toEqual({});
-  });
-
-  test('matches the previous reduce-based implementation on random data', () => {
-    const previous = (transactions, selectedMonth) => transactions.reduce((acc, t) => {
-      const baseDate = t.date;
-      if (!baseDate) return acc;
-      const txDate = new Date(baseDate);
-      if (Number.isNaN(txDate.getTime())) return acc;
-      const key = txDate.toISOString().split('T')[0];
-      if (selectedMonth) {
-        const [year, month] = selectedMonth.split('-');
-        if (txDate.getFullYear().toString() !== year || (txDate.getMonth() + 1).toString().padStart(2, '0') !== month) return acc;
-      } else {
-        return acc;
-      }
-      acc[key] = acc[key] || [];
-      acc[key].push(t);
-      return acc;
-    }, {});
-
-    for (let k = 0; k < 100; k += 1) {
-      const data = makeTransactions(60).map((t, i) => ({ ...t, id: i }));
-      for (const month of ['2025-03', '2025-12', '', '2024-01']) {
-        expect(groupTransactionsByDate(data, month)).toEqual(previous(data, month));
-      }
-    }
-  });
-});
-
-describe('groupTransactionsByDay', () => {
-  test('groups across months, newest day first, keeping input order inside a day', () => {
-    const data = [
-      { id: 'a', date: '2025-03-01' },
-      { id: 'b', date: '2025-04-10' },
-      { id: 'c', date: '2025-03-01' },
-      { id: 'd', date: '2024-12-31' },
-    ];
-    const groups = groupTransactionsByDay(data);
-    expect(Object.keys(groups)).toEqual(['2025-04-10', '2025-03-01', '2024-12-31']);
-    expect(groups['2025-03-01'].map((t) => t.id)).toEqual(['a', 'c']);
-  });
-  test('leaves out missing and invalid dates; empty input gives no groups', () => {
-    expect(groupTransactionsByDay([{ id: 1 }, { id: 2, date: 'junk' }])).toEqual({});
-    expect(groupTransactionsByDay(undefined)).toEqual({});
-  });
-});
-
 describe('monthKeyOf', () => {
   test('uses the year and the zero-based month', () => {
     expect(monthKeyOf(new Date(2025, 0, 15))).toBe('2025-0');
@@ -199,12 +125,6 @@ describe('refunds', () => {
   const salary = { type: TYPE.INCOME, category: 'pay', amountAgorot: 100000, date: '2025-04-10' };
   const APRIL = monthKeyOf(new Date('2025-04-01'));
   const MAY = monthKeyOf(new Date('2025-05-01'));
-
-  test('a credit on a card statement is a refund; income entered by hand is not', () => {
-    expect(isRefund(refund('clothes', 100))).toBe(true);
-    expect(isRefund(salary)).toBe(false);
-    expect(isRefund(bought('clothes', 100))).toBe(false);
-  });
 
   test('a refund lowers the spending of its category and month and is not income', () => {
     const result = summarizeTransactions([salary, bought('clothes', 5000), bought('food', 3000), refund('clothes', 2000)], [APRIL]);

@@ -5,7 +5,7 @@ import { Button } from '../components/ui/button';
 import TransactionDialog from '../components/TransactionDialog';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { cn } from '../lib/utils';
+import { cn, isTyping } from '../lib/utils';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'מסך בית', Icon: LayoutDashboard },
@@ -39,7 +39,7 @@ function Brand() {
 const isAddShortcut = (event) =>
   event.code === 'KeyN'
   && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat
-  && !event.target.closest?.('input, textarea, select, [contenteditable]')
+  && !isTyping(event)
   && !document.querySelector('[role=dialog], [role=alertdialog]');
 
 export default function MainLayout({ children }) {
@@ -126,7 +126,7 @@ export default function MainLayout({ children }) {
       </aside>
 
       {/* Main content: scrolls with the page, centred and capped on wide screens */}
-      <main className="min-w-0 flex-1 bg-canvas p-4 sm:p-6 lg:p-8">
+      <main tabIndex={-1} className="min-w-0 flex-1 bg-canvas p-4 focus:outline-none sm:p-6 lg:p-8">
         <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>
 

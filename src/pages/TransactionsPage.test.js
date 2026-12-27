@@ -5,14 +5,20 @@ import useTransactions, { commitTransactions, loadMerchantCategoryMap } from '..
 import { parseMaxSheet } from '../lib/statementParsers';
 import { getAuth } from 'firebase/auth';
 import * as XLSX from 'xlsx';
-import { groupTransactionsByDate } from '../lib/summaries';
+import { MonthProvider } from '../contexts/MonthContext';
+import { addMonths, currentMonth, formatMonth } from '../lib/months';
+import { sortByPurchaseDay } from '../lib/transactions';
+import { TYPE, UNCATEGORIZED } from '../constants';
 
 // A spy around the real function. (CRA resets mock implementations before each test, so the real
 // one is put back in beforeEach.)
-jest.mock('../lib/summaries', () => ({
-  ...jest.requireActual('../lib/summaries'),
-  groupTransactionsByDate: jest.fn(),
+jest.mock('../lib/transactions', () => ({
+  ...jest.requireActual('../lib/transactions'),
+  sortByPurchaseDay: jest.fn(),
 }));
+// Virtual: the installed Jest cannot resolve react-router-dom v7 (it only ships an exports map).
+let mockLinkState;
+jest.mock('react-router-dom', () => ({ useLocation: () => ({ state: mockLinkState }) }), { virtual: true });
 jest.mock('xlsx', () => ({
   read: jest.fn(() => ({ SheetNames: ['s1'], Sheets: { s1: {} } })),
   utils: { sheet_to_json: jest.fn(() => [['h'], ['row']]) },
@@ -36,10 +42,10 @@ beforeEach(() => {
     categories: ['food'],
     saveTransaction: jest.fn().mockResolvedValue(true),
     deleteTransaction: jest.fn(),
-    updateTransactionCategory: jest.fn(),
   };
+  mockLinkState = null;
   useTransactions.mockReturnValue(hook);
-  groupTransactionsByDate.mockImplementation(jest.requireActual('../lib/summaries').groupTransactionsByDate);
+  sortByPurchaseDay.mockImplementation(jest.requireActual('../lib/transactions').sortByPurchaseDay);
 });
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -52,12 +58,17 @@ const setInput = (el, value) => act(async () => {
 });
 
 const today = new Date().toISOString().slice(0, 10);
+async function renderPage() {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  await act(async () => { createRoot(container).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
+}
 async function openEditForm(tx = { id: 't1', date: today, type: 'expense', category: 'food', amountAgorot: 1250 }) {
   hook.transactions = [tx];
   const container = document.createElement('div');
   document.body.appendChild(container);
-  await act(async () => { createRoot(container).render(<TransactionsPage />); });
-  await click(document.body.querySelector('[aria-label="ערוך פעולה"]'));
+  await act(async () => { createRoot(container).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
+  await click(document.body.querySelector('[aria-label^="עריכת"]'));
   return tx;
 }
 const amountInput = () => document.body.querySelector('input[name=amount]');
@@ -66,7 +77,7 @@ const amountInput = () => document.body.querySelector('input[name=amount]');
 describe('editing', () => {
   test('the edit button opens the form on that transaction, and saving updates it', async () => {
     const tx = await openEditForm();
-    expect(amountInput().value).toBe('12.5');
+    expect(amountInput().value).toBe('12.50');
     await setInput(amountInput(), '13');
     await act(async () => {
       document.body.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -77,118 +88,135 @@ describe('editing', () => {
   });
 });
 
-describe('failed writes', () => {
-  beforeEach(() => { jest.spyOn(console, 'error').mockImplementation(() => {}); });
-
-  test('a failed delete shows an inline error and does not use alert()', async () => {
-    window.alert = jest.fn();
-    hook.transactions = [{ id: 't1', date: new Date().toISOString().slice(0, 10), type: 'expense', category: 'food', amountAgorot: 100 }];
-    hook.deleteTransaction.mockRejectedValue(new Error('offline'));
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
-    await click(document.body.querySelector('[aria-label*="מחק"]'));
-    await click(document.body.querySelector('.confirm'));
-    await flush();
-    expect(document.body.querySelector('[role=alert]').textContent).toContain('מחיקת הפעולה נכשלה');
-    expect(window.alert).not.toHaveBeenCalled();
-  });
-
-  describe('completing a missing category', () => {
-    const categoryInput = () => document.getElementById('missingCat');
-    async function openAndType(value) {
-      hook.transactions = [{ id: 't1', date: new Date().toISOString().slice(0, 10), type: 'expense', merchant: 'Gym', amountAgorot: 100 }];
-      const container = document.createElement('div');
-      document.body.appendChild(container);
-      await act(async () => { createRoot(container).render(<TransactionsPage />); });
-      await click(document.body.querySelector('[aria-label^="לא נמצאה קטגוריה"]'));
-      await setInput(categoryInput(), value);
-    }
-    const save = async () => { await click(buttonExact('שמור')); await flush(); };
-
-    test('a failed save keeps the dialog open with the typed text and a Hebrew error', async () => {
-      hook.updateTransactionCategory.mockRejectedValue(new Error('offline'));
-      await openAndType('Sport');
-      await save();
-      expect(categoryInput().value).toBe('Sport');
-      expect(document.body.querySelector('[role=dialog] [role=alert]').textContent).toContain('השמירה נכשלה');
-    });
-
-    test('retrying after a failure saves, and the dialog closes', async () => {
-      hook.updateTransactionCategory.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(true);
-      await openAndType('Sport');
-      await save();
-      await save();
-      expect(hook.updateTransactionCategory).toHaveBeenCalledTimes(2);
-      expect(categoryInput()).toBeNull();
-    });
-
-    test('an old error is gone when the dialog is opened again', async () => {
-      hook.updateTransactionCategory.mockRejectedValue(new Error('offline'));
-      await openAndType('Sport');
-      await save();
-      await click(buttonExact('בטל'));
-      await click(document.body.querySelector('[aria-label^="לא נמצאה קטגוריה"]'));
-      expect(document.body.querySelector('[role=dialog] [role=alert]')).toBeNull();
-      expect(categoryInput().value).toBe('');
-    });
+describe('deleting', () => {
+  test('hands the transaction to the undoable delete at once, without asking first', async () => {
+    const tx = { id: 't1', date: today, type: TYPE.EXPENSE, category: 'food', amountAgorot: 100 };
+    hook.transactions = [tx];
+    await renderPage();
+    await click(document.body.querySelector('[aria-label^="מחיקת"]'));
+    expect(hook.deleteTransaction).toHaveBeenCalledWith(tx);
+    expect(document.body.querySelector('[role=alertdialog]')).toBeNull();
   });
 });
 
-describe('search', () => {
-  const thisMonth = new Date().toISOString().slice(0, 10);
-  const otherMonth = '2020-02-10';
+describe('the list of a month', () => {
+  const inMonth = (id, originalDate, extra) => ({ id, merchant: id, type: TYPE.EXPENSE, category: 'food', amountAgorot: 10000, source: 'max', date: `${currentMonth()}-28`, originalDate, ...extra });
+  const names = () => [...document.body.querySelectorAll('tbody tr td:nth-child(2)')].map((td) => td.textContent);
+  const text = () => document.body.textContent.replace(/\u00a0/g, ' ');
+
+  test('is ordered by the day of purchase, oldest first', async () => {
+    const day = (d) => `${currentMonth()}-${d}`;
+    hook.transactions = [inMonth('late', day('20')), inMonth('early', day('03')), inMonth('installment', '2020-01-05')];
+    await renderPage();
+    expect(names()).toEqual(['installment', 'early', 'late']);
+    expect(text()).toContain('5 בינו׳ 2020');
+  });
+
+  test('sums up what is shown in whole shekels, with refunds taken off the spending', async () => {
+    hook.transactions = [
+      inMonth('a', null), inMonth('b', null, { type: TYPE.INCOME, amountAgorot: 4000 }),
+      { id: 'pay', date: today, type: TYPE.INCOME, category: 'pay', amountAgorot: 900000 },
+    ];
+    await renderPage();
+    expect(text()).toContain('3 פעולות · הוצאות 60 ₪ · הכנסות 9,000 ₪');
+  });
+
+  test('changes with the month', async () => {
+    const before = addMonths(currentMonth(), -1);
+    hook.transactions = [inMonth('now', null), { ...inMonth('then', null), date: `${before}-15` }];
+    await renderPage();
+    expect(names()).toEqual(['now']);
+    await click(document.body.querySelector('[aria-label="החודש הקודם"]'));
+    expect(names()).toEqual(['then']);
+  });
+});
+
+describe('search and filters', () => {
+  const lastYear = addMonths(currentMonth(), -12);
   const rows = () => [
-    { id: 't1', date: thisMonth, type: 'expense', category: 'food', merchant: 'Shufersal', amountAgorot: 100 },
-    { id: 't2', date: otherMonth, type: 'expense', category: 'fun', merchant: 'Netflix', amountAgorot: 200 },
-    { id: 't3', date: otherMonth, type: 'expense', category: 'food', merchant: 'Cafe', amountAgorot: 300 },
+    { id: 't1', date: today, type: TYPE.EXPENSE, category: 'food', merchant: 'Shufersal', amountAgorot: 100 },
+    { id: 't2', date: `${lastYear}-10`, type: TYPE.EXPENSE, category: 'fun', merchant: 'Netflix', amountAgorot: 200 },
+    { id: 't3', date: `${lastYear}-12`, type: TYPE.EXPENSE, category: 'food', merchant: 'Cafe', amountAgorot: 300 },
+    { id: 't4', date: today, type: TYPE.EXPENSE, merchant: 'Unknown', amountAgorot: 400 },
   ];
-  const merchants = () => [...document.body.querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent);
-  const status = () => document.body.querySelector('[role=status]');
+  const names = () => [...document.body.querySelectorAll('tbody tr td:nth-child(2)')].map((td) => td.textContent);
+  const status = () => [...document.body.querySelectorAll('[role=status]')].map((n) => n.textContent).join('');
+  const chips = () => [...document.body.querySelectorAll('[role=radiogroup] label')].map((l) => l.textContent);
+  const chip = (name) => [...document.body.querySelectorAll('[role=radiogroup] label')].find((l) => l.textContent === name).querySelector('input');
+  const monthPicker = () => document.getElementById('selected-month');
+  beforeEach(() => { hook.transactions = rows(); });
 
-  async function renderPage() {
-    hook.transactions = rows();
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
-  }
-  const openSearch = () => click(buttonWith('חיפוש'));
-
-  test('without a search it shows the selected month only, with no indicator', async () => {
+  test('without a search it shows the chosen month only', async () => {
     await renderPage();
-    expect(merchants()).toEqual(['Shufersal']);
-    expect(status()).toBeNull();
-    expect(document.body.querySelector('#selected-month').disabled).toBe(false);
+    expect(names()).toEqual(['Shufersal', 'Unknown']);
+    expect(status()).toBe('');
+    expect(monthPicker().disabled).toBe(false);
+    expect(buttonWith('ניקוי הסינון')).toBeUndefined();
   });
 
-  test('typing searches all months, shows the indicator and disables the month picker', async () => {
+  test('the search field is on the page; typing looks through every month, newest first, and says so', async () => {
     await renderPage();
-    await openSearch();
-    await setInput(document.body.querySelector('#search-text'), 'netflix');
-    expect(merchants()).toEqual(['Netflix']);
-    expect(status().textContent).toContain('מכל החודשים');
-    expect(document.body.querySelector('#selected-month').disabled).toBe(true);
+    await setInput(document.getElementById('search-text'), 'f');
+    expect(names()).toEqual(['Shufersal', 'Cafe', 'Netflix']);
+    expect(status()).toContain('מכל החודשים');
+    expect(monthPicker().disabled).toBe(true);
   });
 
-  test('category and date range filters apply, newest day first', async () => {
+  test('a category filters the chosen month, which can still be changed', async () => {
     await renderPage();
-    await openSearch();
-    await setInput(document.body.querySelector('#search-category'), 'food');
-    expect(merchants()).toEqual(['Shufersal', 'Cafe']);
-    await setInput(document.body.querySelector('#search-to'), '2021-01-01');
-    expect(merchants()).toEqual(['Cafe']);
+    expect(chips()).toEqual(['הכול', 'food', UNCATEGORIZED]);
+    await click(chip('food'));
+    expect(names()).toEqual(['Shufersal']);
+    expect(status()).toBe('');
+    expect(monthPicker().disabled).toBe(false);
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(monthPicker(), lastYear);
+      monthPicker().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(names()).toEqual(['Cafe']);
   });
 
-  test('no results shows a message; clear search returns to the monthly view', async () => {
+  test('transactions without a category can be found with their own chip', async () => {
     await renderPage();
-    await openSearch();
-    await setInput(document.body.querySelector('#search-text'), 'zzz');
-    expect(merchants()).toEqual([]);
+    await click(chip(UNCATEGORIZED));
+    expect(names()).toEqual(['Unknown']);
+  });
+
+  test('a chosen category that the month does not have stays on offer, and the empty list explains itself', async () => {
+    await renderPage();
+    await click(chip('food'));
+    await click(document.body.querySelector('[aria-label="החודש הקודם"]'));
+    expect(names()).toEqual([]);
+    expect(chip('food').checked).toBe(true);
+    expect(document.body.textContent).toContain(`אין פעולות בקטגוריה food ב${formatMonth(addMonths(currentMonth(), -1))}`);
+  });
+
+  test('a date range covers every month by the day of purchase, and spells the dates out', async () => {
+    await renderPage();
+    expect(document.getElementById('search-from')).toBeNull();
+    await click(buttonWith('טווח תאריכים'));
+    await setInput(document.getElementById('search-from'), `${lastYear}-11`);
+    await setInput(document.getElementById('search-to'), `${lastYear}-13`);
+    expect(names()).toEqual(['Cafe']);
+    expect(document.getElementById('search-from-text').textContent).toContain('11 ב');
+  });
+
+  test('no results says so, and clearing returns to the month', async () => {
+    await renderPage();
+    await setInput(document.getElementById('search-text'), 'zzz');
+    expect(names()).toEqual([]);
     expect(document.body.textContent).toContain('לא נמצאו תוצאות');
-    await click([...document.body.querySelectorAll('[role=status] button')].find((b) => b.textContent.includes('נקה חיפוש')));
-    expect(status()).toBeNull();
-    expect(merchants()).toEqual(['Shufersal']);
-    expect(document.body.querySelector('#selected-month').disabled).toBe(false);
+    await click(buttonWith('ניקוי הסינון'));
+    expect(names()).toEqual(['Shufersal', 'Unknown']);
+    expect(document.getElementById('search-text').value).toBe('');
+  });
+
+  test('a link from the home screen opens the list on its category', async () => {
+    mockLinkState = { category: 'food' };
+    await renderPage();
+    expect(chip('food').checked).toBe(true);
+    expect(names()).toEqual(['Shufersal']);
   });
 });
 
@@ -197,7 +225,7 @@ describe('loading, error and empty states', () => {
     Object.assign(hook, data);
     const container = document.createElement('div');
     document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
+    await act(async () => { createRoot(container).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
   };
   const status = () => [...document.body.querySelectorAll('[role=status]')].map((n) => n.textContent).join('|');
   const alerts = () => [...document.body.querySelectorAll('[role=alert]')].map((n) => n.textContent).join('|');
@@ -210,15 +238,17 @@ describe('loading, error and empty states', () => {
     expect(buttonWith('ייבוא קובץ')).toBeTruthy();
   });
 
-  test('no transactions at all shows the empty message', async () => {
+  test('no transactions at all: the message comes with both ways to start', async () => {
     await render({});
     expect(status()).toContain('אין עדיין פעולות');
     expect(document.body.textContent).not.toContain('טוען');
+    await click(buttonWith('הוספת הוצאה'));
+    expect(document.body.querySelector('form')).not.toBeNull();
   });
 
   test('transactions exist but none in the selected month', async () => {
     await render({ transactions: [{ ...row, date: '2020-01-05' }] });
-    expect(document.body.textContent).toContain('אין פעולות בחודש הזה');
+    expect(document.body.textContent).toContain(`אין פעולות ב${formatMonth(currentMonth())}`);
     expect(status()).not.toContain('אין עדיין פעולות');
   });
 
@@ -264,7 +294,7 @@ describe('import result', () => {
   async function importMaxFile() {
     const container = document.createElement('div');
     document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
+    await act(async () => { createRoot(container).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
     await click(buttonWith('ייבוא קובץ'));
     await click(buttonWith('Max'));
     const input = document.body.querySelector('input[type=file]');
@@ -361,7 +391,7 @@ describe('import file problems', () => {
   async function openFileStep() {
     const container = document.createElement('div');
     document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
+    await act(async () => { createRoot(container).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
     await click(buttonWith('ייבוא קובץ'));
     await click(buttonWith('Max'));
     return document.body.querySelector('input[type=file]');
@@ -448,15 +478,15 @@ describe('import file problems', () => {
 });
 
 describe('memoised derivations', () => {
-  test('typing in the form does not regroup the transactions', async () => {
+  test('typing in the form does not filter and sort the list again', async () => {
     await openEditForm();
-    const callsAfterOpen = groupTransactionsByDate.mock.calls.length;
+    const callsAfterOpen = sortByPurchaseDay.mock.calls.length;
     expect(callsAfterOpen).toBeGreaterThan(0);
 
     await setInput(amountInput(), '1');
     await setInput(amountInput(), '12');
     await setInput(amountInput(), '12.5');
-    expect(groupTransactionsByDate.mock.calls.length).toBe(callsAfterOpen);
+    expect(sortByPurchaseDay.mock.calls.length).toBe(callsAfterOpen);
   });
 });
 
@@ -464,18 +494,14 @@ describe('labels', () => {
   test('the month picker is labelled', async () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
+    await act(async () => { createRoot(container).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
     expect(document.body.querySelector('label[for=selected-month]')).not.toBeNull();
-    expect(document.getElementById('selected-month').type).toBe('month');
   });
 
-  test('search and import controls are labelled once their dialogs are open', async () => {
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    await act(async () => { createRoot(container).render(<TransactionsPage />); });
-
-    await click(buttonWith('חיפוש'));
-    for (const id of ['search-text', 'search-category', 'search-from', 'search-to']) {
+  test('the search and date fields are labelled', async () => {
+    await renderPage();
+    await click(buttonWith('טווח תאריכים'));
+    for (const id of ['search-text', 'search-from', 'search-to']) {
       expect(document.body.querySelector(`label[for=${id}]`)).not.toBeNull();
       expect(document.getElementById(id)).not.toBeNull();
     }

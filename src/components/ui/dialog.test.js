@@ -57,6 +57,14 @@ describe('DialogContent', () => {
     expect(document.activeElement.id).toBe('opener');
   });
 
+  test('when the opener is gone by then, focus goes to the page content instead of getting lost', async () => {
+    await render(<main tabIndex={-1}><Page /></main>);
+    await open();
+    document.getElementById('opener').remove();
+    await close();
+    expect(document.activeElement.tagName).toBe('MAIN');
+  });
+
   test('a caller can choose the first field and focus still returns to the opener', async () => {
     const focusField = (e) => { e.preventDefault(); document.getElementById('field').focus(); };
     await render(<Page onOpenAutoFocus={focusField} />);

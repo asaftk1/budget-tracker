@@ -1,4 +1,5 @@
-import { filterTransactions, hasActiveFilter, dayKey, EMPTY_FILTERS } from './filterTransactions';
+import { filterTransactions, hasActiveFilter, EMPTY_FILTERS } from './filterTransactions';
+import { UNCATEGORIZED } from '../constants';
 
 const T = [
   { id: 1, date: '2025-03-01', merchant: 'Super-Pharm', category: 'Health', description: 'vitamins', amountAgorot: 100 },
@@ -68,8 +69,9 @@ describe('category filter', () => {
     expect(ids(filterTransactions(T, { category: 'Eat' }))).toEqual([]);
     expect(ids(filterTransactions(T, { category: 'Eating out' }))).toEqual([4]);
   });
-  test('a transaction with no category never matches', () => {
+  test('a transaction with no category matches only the label for uncategorised ones', () => {
     expect(filterTransactions([T[6]], { category: 'Food' })).toEqual([]);
+    expect(ids(filterTransactions(T, { category: UNCATEGORIZED }))).toEqual([7]);
   });
   test('combines with text: both must match', () => {
     expect(ids(filterTransactions(T, { category: 'Food', text: 'shuf' }))).toEqual([2]);
@@ -101,19 +103,12 @@ describe('date range', () => {
     const result = ids(filterTransactions(T, { from: '1900-01-01', to: '2999-12-31' }));
     expect(result).toEqual([1, 2, 3, 4, 5]);
   });
+  test('goes by the day of the purchase, which is the date the list shows', () => {
+    const imported = { id: 8, date: '2025-03-31', originalDate: '2025-03-12', merchant: 'Card shop' };
+    expect(ids(filterTransactions([imported], { from: '2025-03-10', to: '2025-03-15' }))).toEqual([8]);
+    expect(filterTransactions([imported], { from: '2025-03-31' })).toEqual([]);
+  });
   test('combines with category', () => {
     expect(ids(filterTransactions(T, { category: 'Food', from: '2025-04-01' }))).toEqual([5]);
-  });
-});
-
-describe('dayKey', () => {
-  test('reads plain dates and ISO timestamps', () => {
-    expect(dayKey('2025-03-05')).toBe('2025-03-05');
-    expect(dayKey('2025-03-05T23:59:59.000Z')).toBe('2025-03-05');
-  });
-  test('returns null for anything else', () => {
-    for (const v of [undefined, null, '', 'x', 20250305, '2025-3-5', '03/05/2025', '2025-03-055']) {
-      expect(dayKey(v)).toBeNull();
-    }
   });
 });

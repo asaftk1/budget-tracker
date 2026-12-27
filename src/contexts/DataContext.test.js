@@ -116,6 +116,41 @@ describe('listeners', () => {
   });
 });
 
+describe('hidden transactions (waiting for the undo time of their delete)', () => {
+  const load = async () => {
+    await mount();
+    await emit('transactions', [{ id: 't1' }, { id: 't2' }]);
+    await emit('categories', []);
+  };
+  const ids = (list) => list.map((tx) => tx.id);
+
+  test('leave the shared list at once and come back when shown again', async () => {
+    await load();
+    await act(async () => latest.setHidden('t1', true));
+    expect(ids(latest.transactions)).toEqual(['t2']);
+    // Still there for checks that must not forget them, like whether a category is in use.
+    expect(ids(latest.getTransactions())).toEqual(['t1', 't2']);
+    await act(async () => latest.setHidden('t1', false));
+    expect(ids(latest.transactions)).toEqual(['t1', 't2']);
+  });
+
+  test('stay hidden when a live update arrives', async () => {
+    await load();
+    await act(async () => latest.setHidden('t1', true));
+    await emit('transactions', [{ id: 't1' }, { id: 't2' }, { id: 't3' }]);
+    expect(ids(latest.transactions)).toEqual(['t2', 't3']);
+  });
+
+  test('are forgotten when the user changes', async () => {
+    await load();
+    await act(async () => latest.setHidden('t1', true));
+    mockAuthUser = { uid: 'u2' };
+    await rerender();
+    await emit('transactions', [{ id: 't1' }]);
+    expect(ids(latest.transactions)).toEqual(['t1']);
+  });
+});
+
 describe('data, loading and error', () => {
   test('loading lasts until both first snapshots arrive', async () => {
     await mount();

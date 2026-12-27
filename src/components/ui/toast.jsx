@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { isTyping } from '../../lib/utils';
 
 // Short confirmations at the bottom of the screen ("saved · undo"). The provider sits above the
 // router, so a message survives navigation. Several messages stack, each with its own time.
@@ -7,7 +8,9 @@ const TOAST_MS = 6000;
 // Outside a provider (in component tests) showing a toast does nothing.
 const ToastContext = createContext(() => {});
 
-// showToast({ message, actionLabel, onAction }); the action is optional and closes the message.
+// showToast({ message, actionLabel, onAction, onTimeout })
+//   onAction   optional button; pressing it closes the message
+//   onTimeout  runs when the message closes by itself, so "undo" and "too late" can never both happen
 export const useToast = () => useContext(ToastContext);
 
 export function ToastProvider({ children }) {
@@ -18,25 +21,49 @@ export function ToastProvider({ children }) {
   const showToast = useCallback((toast) => {
     lastId.current += 1;
     const id = lastId.current;
-    setToasts((list) => [...list, { ...toast, id }]);
-    setTimeout(() => dismiss(id), TOAST_MS);
+    const timer = setTimeout(() => {
+      dismiss(id);
+      toast.onTimeout?.();
+    }, TOAST_MS);
+    setToasts((list) => [...list, { ...toast, id, timer }]);
   }, [dismiss]);
+
+  const act = useCallback((toast) => {
+    clearTimeout(toast.timer);
+    dismiss(toast.id);
+    toast.onAction();
+  }, [dismiss]);
+
+  // Ctrl+Z (Cmd+Z) presses the newest action. With the keyboard alone the message cannot be reached in
+  // time. It goes by the physical key, so it also works in the Hebrew keyboard layout.
+  useEffect(() => {
+    const newest = toasts.filter((toast) => toast.onAction).pop();
+    if (!newest) return undefined;
+    const onKeyDown = (event) => {
+      if (event.code !== 'KeyZ' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || isTyping(event)) return;
+      event.preventDefault();
+      act(newest);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [toasts, act]);
 
   return (
     <ToastContext.Provider value={showToast}>
       {children}
       {/* Always rendered: screen readers only announce changes inside a region they already know. */}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-40 flex flex-col items-center gap-2">
-        {toasts.map(({ id, message, actionLabel, onAction }) => (
-          <div key={id} className="pointer-events-auto flex min-h-touch max-w-full items-center gap-4 rounded-control bg-foreground px-4 text-sm text-white shadow-lg">
-            <span className="min-w-0 py-2">{message}</span>
-            {onAction && (
+        {toasts.map((toast) => (
+          <div key={toast.id} className="pointer-events-auto flex min-h-touch max-w-full items-center gap-4 rounded-control bg-foreground px-4 text-sm text-white shadow-lg">
+            <span className="min-w-0 py-2">{toast.message}</span>
+            {toast.onAction && (
               <button
                 type="button"
-                onClick={() => { dismiss(id); onAction(); }}
+                aria-keyshortcuts="Control+Z"
+                onClick={() => act(toast)}
                 className="-me-2 h-touch shrink-0 rounded-control px-2 font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                {actionLabel}
+                {toast.actionLabel}
               </button>
             )}
           </div>

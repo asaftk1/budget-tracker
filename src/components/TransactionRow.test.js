@@ -1,137 +1,139 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import TransactionRow from './TransactionRow';
-import { TYPE } from '../constants';
+import { SOURCE, TYPE } from '../constants';
 
-const plain = (s) => s.replace(/[\u200e\u200f]/g, '').replace(/\u00a0/g, ' ');
+const plain = (s) => s.replace(/[‎‏]/g, '').replace(/ /g, ' ');
 
-beforeEach(() => {
-  global.IS_REACT_ACT_ENVIRONMENT = true;
-});
+beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; document.body.innerHTML = ''; });
 
-const expense = { id: 't1', merchant: 'Shop A', category: 'food', amount: 12.5, type: TYPE.EXPENSE };
-const income = { id: 't2', merchant: 'Boss', category: '', amount: 1000, type: TYPE.INCOME };
+const imported = {
+  id: 't1', merchant: 'Shop A', category: 'food', amountAgorot: 1250, type: TYPE.EXPENSE,
+  source: SOURCE.MAX, date: '2026-11-30', originalDate: '2026-11-03',
+};
+const salary = { id: 't2', category: 'pay', amountAgorot: 100000, type: TYPE.INCOME, date: '2026-11-10' };
 
-async function render(ui, wrap = (x) => x) {
+const VARIANTS = ['card', 'table'];
+const wrap = { card: (row) => <ul>{row}</ul>, table: (row) => <table><tbody>{row}</tbody></table> };
+
+async function render(variant, tx, handlers = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
-  await act(async () => {
-    createRoot(container).render(wrap(ui));
-  });
+  const row = <TransactionRow tx={tx} variant={variant} year="2026" onEdit={jest.fn()} onDelete={jest.fn()} {...handlers} />;
+  await act(async () => { createRoot(container).render(wrap[variant](row)); });
   return container;
 }
-const asTable = (row) => (
-  <table>
-    <tbody>{row}</tbody>
-  </table>
-);
-const handlers = () => ({ onEdit: jest.fn(), onDelete: jest.fn(), onMissingCategory: jest.fn() });
 const click = (el) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+const text = (c) => plain(c.textContent);
 
-describe('TransactionRow card variant', () => {
-  test('shows merchant, category, amount and a coloured type', async () => {
-    const c = await render(<TransactionRow tx={expense} variant="card" {...handlers()} />);
-    expect(c.textContent).toContain('Shop A');
-    expect(c.textContent).toContain('food');
-    expect(plain(c.textContent)).toContain('12.50 ₪');
-    expect(c.querySelector('.text-expense').textContent).toBe(TYPE.EXPENSE);
+describe.each(VARIANTS)('TransactionRow, %s', (variant) => {
+  test('shows the merchant, the category, the day it was bought and the card', async () => {
+    const c = await render(variant, imported);
+    for (const part of ['Shop A', 'food', '3 בנוב׳', 'Max']) expect(text(c)).toContain(part);
+    expect(text(c)).not.toContain('2026');
   });
 
-  test('amounts come from amountAgorot when present and from legacy amount otherwise', async () => {
-    const modern = await render(<TransactionRow tx={{ ...expense, amount: 1, amountAgorot: 1999 }} variant="card" {...handlers()} />);
-    expect(plain(modern.textContent)).toContain('19.99 ₪');
-    const noisy = await render(<TransactionRow tx={{ ...expense, amount: 12.299999999999999 }} variant="card" {...handlers()} />);
-    expect(plain(noisy.textContent)).toContain('12.30 ₪');
-    expect(noisy.textContent).not.toContain('12.2999');
+  test('a name that mixes Hebrew and English reads from the right, a plain English one from the left', async () => {
+    const mixed = await render(variant, { ...imported, merchant: 'IKEA ראשון לציון' });
+    expect(mixed.querySelector('bdi').getAttribute('dir')).toBe('rtl');
+    const english = await render(variant, imported);
+    expect(english.querySelector('bdi').getAttribute('dir')).toBe('ltr');
   });
 
-  test('income is green', async () => {
-    const c = await render(<TransactionRow tx={income} variant="card" {...handlers()} />);
-    expect(c.querySelector('.text-income').textContent).toBe(TYPE.INCOME);
+  test('an entry named by its category says it once', async () => {
+    const c = await render(variant, salary);
+    expect(text(c).split('pay')).toHaveLength(2);
   });
 
-  test('a credit from a card is labelled as a refund, not as income', async () => {
-    const c = await render(<TransactionRow tx={{ ...income, category: 'food', source: 'max' }} variant="card" {...handlers()} />);
-    expect(c.textContent).toContain('זיכוי');
-    expect(c.textContent).not.toContain(TYPE.INCOME);
+  test('an installment bought in another year shows that year', async () => {
+    const c = await render(variant, { ...imported, originalDate: '2025-11-20' });
+    expect(text(c)).toContain('20 בנוב׳ 2025');
+  });
+
+  test('without a purchase date the date of the transaction is shown', async () => {
+    const c = await render(variant, { ...imported, originalDate: null });
+    expect(text(c)).toContain('30 בנוב׳');
+  });
+
+  test('the sign tells an expense from income without relying on colour', async () => {
+    const expense = await render(variant, imported);
+    expect(text(expense)).toContain('−12.50 ₪');
+    expect(expense.querySelector('.text-income')).toBeNull();
+    const income = await render(variant, salary);
+    expect(text(income)).toContain('+1,000.00 ₪');
+    expect(plain(income.querySelector('.text-income').textContent)).toBe('+1,000.00 ₪');
+  });
+
+  test('a credit from a card is labelled as a refund and is not green like income', async () => {
+    const c = await render(variant, { ...imported, type: TYPE.INCOME });
+    expect(text(c)).toContain('זיכוי');
+    expect(text(c)).toContain('+12.50 ₪');
     expect(c.querySelector('.text-income')).toBeNull();
   });
 
-  test('a transaction without a category shows a dash and the missing-category button', async () => {
-    const h = handlers();
-    const c = await render(<TransactionRow tx={income} variant="card" {...h} />);
-    expect(c.textContent).toContain('—');
-    const missing = c.querySelector('button.text-warning');
-    expect(missing).not.toBeNull();
-    await click(missing);
-    expect(h.onMissingCategory).toHaveBeenCalledWith(income);
+  test('a manual entry is named by its description, or by its category when it has none', async () => {
+    expect(text(await render(variant, { ...salary, description: 'Bonus' }))).toContain('Bonus');
+    const unnamed = text(await render(variant, salary));
+    expect(unnamed).toContain('pay');
+    expect(unnamed).not.toContain('ללא שם');
   });
 
-  test('a categorised transaction has no missing-category button', async () => {
-    const c = await render(<TransactionRow tx={expense} variant="card" {...handlers()} />);
-    expect(c.querySelector('button.text-warning')).toBeNull();
+  test('a missing category is said, and choosing one opens the form', async () => {
+    const onEdit = jest.fn();
+    const tx = { ...imported, category: '' };
+    const c = await render(variant, tx, { onEdit });
+    expect(text(c)).toContain('ללא קטגוריה');
+    await click([...c.querySelectorAll('button')].find((b) => b.textContent.includes('ללא קטגוריה')));
+    expect(onEdit).toHaveBeenCalledWith(tx);
   });
 
-  test('a transaction without a merchant shows a placeholder name', async () => {
-    const c = await render(<TransactionRow tx={{ ...expense, merchant: '' }} variant="card" {...handlers()} />);
-    expect(c.querySelector('.font-semibold').textContent).not.toBe('');
+  test('legacy documents without amountAgorot show their old amount', async () => {
+    const c = await render(variant, { ...imported, amountAgorot: undefined, amount: 12.299999999999999 });
+    expect(text(c)).toContain('12.30 ₪');
   });
 
-  test('a manual entry is named by its description', async () => {
-    const c = await render(<TransactionRow tx={{ ...expense, merchant: undefined, description: 'Dinner' }} variant="card" {...handlers()} />);
-    expect(c.querySelector('.font-semibold').textContent).toBe('Dinner');
-  });
-
-  test('edit and delete buttons call back with the transaction and its id', async () => {
-    const h = handlers();
-    const c = await render(<TransactionRow tx={expense} variant="card" {...h} />);
-    const [edit, del] = c.querySelectorAll('button[aria-label]');
-    await click(edit);
-    await click(del);
-    expect(h.onEdit).toHaveBeenCalledWith(expense);
-    expect(h.onDelete).toHaveBeenCalledWith('t1');
+  test('every button has an accessible name', async () => {
+    const c = await render(variant, { ...imported, category: '' });
+    for (const b of c.querySelectorAll('button')) expect((b.getAttribute('aria-label') || b.textContent).trim().length).toBeGreaterThan(1);
   });
 });
 
-describe('TransactionRow accessible names', () => {
-  test.each([['card'], ['table']])('every button in the %s variant has an accessible name', async (variant) => {
-    const ui = <TransactionRow tx={income} variant={variant} {...handlers()} />;
-    const c = await render(ui, variant === 'table' ? asTable : (x) => x);
-    const buttons = [...c.querySelectorAll('button')];
-    expect(buttons).toHaveLength(3); // missing category, edit, delete
-    for (const b of buttons) expect((b.getAttribute('aria-label') || b.textContent).trim().length).toBeGreaterThan(1);
+describe('the card variant', () => {
+  test('the whole row is one button that opens the transaction', async () => {
+    const onEdit = jest.fn();
+    const c = await render('card', imported, { onEdit });
+    const buttons = c.querySelectorAll('button');
+    expect(buttons).toHaveLength(1);
+    await click(buttons[0]);
+    expect(onEdit).toHaveBeenCalledWith(imported);
   });
 });
 
-describe('TransactionRow table variant', () => {
-  test('renders five cells with the same data', async () => {
-    const c = await render(<TransactionRow tx={expense} variant="table" {...handlers()} />, asTable);
-    const cells = [...c.querySelectorAll('td')];
-    expect(cells).toHaveLength(5);
-    expect(cells.slice(0, 4).map((td) => plain(td.textContent))).toEqual(['Shop A', 'food', '12.50 ₪', TYPE.EXPENSE]);
+describe('the table variant', () => {
+  const byLabel = (c, label) => [...c.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.includes(label));
+
+  test('edit and delete say which transaction they act on, and call back with it', async () => {
+    const [onEdit, onDelete] = [jest.fn(), jest.fn()];
+    const c = await render('table', imported, { onEdit, onDelete });
+    expect(byLabel(c, 'עריכת').getAttribute('aria-label')).toContain('Shop A');
+    await click(byLabel(c, 'עריכת'));
+    await click(byLabel(c, 'מחיקת'));
+    expect(onEdit).toHaveBeenCalledWith(imported);
+    expect(onDelete).toHaveBeenCalledWith(imported);
   });
 
-  test('zebra striping follows the index', async () => {
-    const even = await render(<TransactionRow tx={expense} variant="table" index={0} {...handlers()} />, asTable);
-    const odd = await render(<TransactionRow tx={expense} variant="table" index={1} {...handlers()} />, asTable);
-    expect(even.querySelector('tr').className).toContain('bg-canvas');
-    expect(odd.querySelector('tr').className).not.toContain('bg-canvas');
-  });
-
-  test('every row has a hover style', async () => {
-    const row = await render(<TransactionRow tx={expense} variant="table" index={1} {...handlers()} />, asTable);
-    expect(row.querySelector('tr').className).toContain('hover:bg-muted');
-  });
-
-  test('missing-category button and actions work in the table too', async () => {
-    const h = handlers();
-    const c = await render(<TransactionRow tx={income} variant="table" {...h} />, asTable);
-    await click(c.querySelector('button.text-warning'));
-    const [edit, del] = c.querySelectorAll('button[aria-label]:not(.text-warning)');
-    await click(edit);
-    await click(del);
-    expect(h.onMissingCategory).toHaveBeenCalledWith(income);
-    expect(h.onEdit).toHaveBeenCalledWith(income);
-    expect(h.onDelete).toHaveBeenCalledWith('t2');
+  test('deleting with the keyboard keeps the place: focus moves to the next row, or the previous one at the end', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    function List() {
+      const [rows, setRows] = React.useState([imported, { ...imported, id: 't2', merchant: 'Shop B' }, { ...imported, id: 't3', merchant: 'Shop C' }]);
+      const remove = (tx) => setRows((list) => list.filter(({ id }) => id !== tx.id));
+      return <table><tbody>{rows.map((tx) => <TransactionRow key={tx.id} tx={tx} variant="table" year="2026" onEdit={jest.fn()} onDelete={remove} />)}</tbody></table>;
+    }
+    await act(async () => { createRoot(container).render(<List />); });
+    await click(byLabel(container, 'מחיקת Shop B'));
+    expect(document.activeElement.getAttribute('aria-label')).toContain('Shop C');
+    await click(byLabel(container, 'מחיקת Shop C'));
+    expect(document.activeElement.getAttribute('aria-label')).toContain('Shop A');
   });
 });

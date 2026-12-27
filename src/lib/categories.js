@@ -1,4 +1,5 @@
-import { isRefund } from './summaries';
+import { UNCATEGORIZED } from '../constants';
+import { isRefund } from './transactions';
 
 // Category name helpers. One definition of "the same category", used by every page and hook,
 // so uniqueness is case-insensitive and ignores extra spaces everywhere.
@@ -58,4 +59,16 @@ export function frequentCategories(transactions, type, limit = 6) {
     .sort((a, b) => b.manual - a.manual || b.total - a.total)
     .slice(0, limit)
     .map((entry) => entry.name);
+}
+
+// The categories a list of transactions uses, most used first. Those without one count as UNCATEGORIZED.
+export function categoriesIn(transactions) {
+  const uses = new Map(); // category key -> { name, count }
+  for (const tx of transactions) {
+    const name = cleanCategoryName(tx.category) || UNCATEGORIZED;
+    const entry = uses.get(categoryKey(name)) || { name, count: 0 };
+    entry.count += 1;
+    uses.set(categoryKey(name), entry);
+  }
+  return [...uses.values()].sort((a, b) => b.count - a.count).map((entry) => entry.name);
 }

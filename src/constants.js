@@ -6,6 +6,7 @@ export const TYPE = { INCOME: 'הכנסה', EXPENSE: 'הוצאה' };
 
 // Where a transaction came from (transaction.source).
 export const SOURCE = { ISRACARD: 'isracard', MAX: 'max' };
+export const SOURCE_LABELS = { [SOURCE.ISRACARD]: 'ישראכרט', [SOURCE.MAX]: 'Max' };
 
 // Label for expenses without a category in reports.
 export const UNCATEGORIZED = 'לא מסווג';

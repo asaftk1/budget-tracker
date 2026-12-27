@@ -6,8 +6,9 @@ import {
   resolveCategory,
   dedupeCategories,
   frequentCategories,
+  categoriesIn,
 } from './categories';
-import { TYPE, SOURCE } from '../constants';
+import { TYPE, SOURCE, UNCATEGORIZED } from '../constants';
 
 describe('cleanCategoryName', () => {
   test('trims and collapses inner whitespace but keeps the case', () => {
@@ -111,5 +112,13 @@ describe('frequentCategories', () => {
 
   test('no transactions means no suggestions', () => {
     expect(frequentCategories([], TYPE.EXPENSE)).toEqual([]);
+  });
+});
+
+describe('categoriesIn', () => {
+  test('each category once, most used first, with one label for transactions that have none', () => {
+    const list = ['food', 'rent', ' Food ', '', undefined, 'food', null].map((category) => ({ category }));
+    expect(categoriesIn(list)).toEqual(['food', UNCATEGORIZED, 'rent']);
+    expect(categoriesIn([])).toEqual([]);
   });
 });

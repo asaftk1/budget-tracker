@@ -12,7 +12,8 @@ export const DIALOG_OVERLAY_CLASS = "fixed inset-0 z-50 bg-foreground/45"
 export const DIALOG_PANEL_CLASS = "fixed z-50 bg-card text-card-foreground p-card shadow-xl focus:outline-none"
 
 // Radix gives focus back only to a <DialogTrigger>, but most dialogs here are opened from somewhere
-// else (a button in a row, a keyboard shortcut). Remember what had focus and return to it.
+// else (a button in a row, a keyboard shortcut). Remember what had focus and return to it, or to the page
+// content when it is gone (the row was deleted from the dialog).
 export function useReturnFocus(onOpenAutoFocus) {
   const openerRef = React.useRef(null)
   return {
@@ -22,7 +23,9 @@ export function useReturnFocus(onOpenAutoFocus) {
     },
     onCloseAutoFocus: (event) => {
       event.preventDefault()
-      openerRef.current?.focus()
+      const opener = openerRef.current
+      const target = opener?.isConnected ? opener : document.querySelector('main')
+      target?.focus()
     },
   }
 }

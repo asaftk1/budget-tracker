@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
+import { Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { ChoiceGroup } from './ui/choice';
+import Bidi from './Bidi';
+import DateField from './DateField';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -9,11 +12,10 @@ import { useToast } from './ui/toast';
 import Money from './Money';
 import useTransactions from '../hooks/useTransactions';
 import { dedupeCategories, findCategory, frequentCategories } from '../lib/categories';
-import { dayKey } from '../lib/filterTransactions';
+import { dayKey, purchaseDay } from '../lib/transactions';
 import { formatLongDate } from '../lib/formatDate';
 import { amountError, formatMoney, fromAgorot, getAgorot, toAgorot, MAX_AMOUNT_AGOROT } from '../lib/money';
-import { cn } from '../lib/utils';
-import { SAVE_FAILED_MESSAGE, TYPE } from '../constants';
+import { SAVE_FAILED_MESSAGE, SOURCE_LABELS, TYPE } from '../constants';
 
 const TYPE_OPTIONS = [{ value: TYPE.EXPENSE, label: TYPE.EXPENSE }, { value: TYPE.INCOME, label: TYPE.INCOME }];
 // On a card statement, money coming in is a refund (see isRefund in lib/summaries).
@@ -45,6 +47,9 @@ function validate({ amount, category, date }) {
   return errors;
 }
 
+// "149.90" and "86", as one would type them.
+const amountText = (agorot) => fromAgorot(agorot).toFixed(agorot % 100 === 0 ? 0 : 2);
+
 const emptyFields = (date) => ({ amount: '', category: '', date, description: '' });
 
 // Add a transaction, or edit the one given. Self-contained: it reads the categories, saves, and says
@@ -67,7 +72,7 @@ export default function TransactionDialog({ open, onOpenChange, transaction = nu
 }
 
 function TransactionForm({ transaction, onDone }) {
-  const { transactions, categories, saveTransaction, undoAdd } = useTransactions();
+  const { transactions, categories, saveTransaction, undoAdd, deleteTransaction } = useTransactions();
   const showToast = useToast();
   const formRef = useRef(null);
   const [today, yesterday] = [0, 1].map((days) => dayjs().subtract(days, 'day').format('YYYY-MM-DD'));
@@ -75,7 +80,7 @@ function TransactionForm({ transaction, onDone }) {
   const [type, setType] = useState(transaction?.type ?? TYPE.EXPENSE);
   const [fields, setFields] = useState(() => (transaction
     ? {
-      amount: String(fromAgorot(getAgorot(transaction))),
+      amount: amountText(getAgorot(transaction)),
       category: transaction.category ?? '',
       date: dayKey(transaction.date) ?? '',
       description: transaction.description ?? '',
@@ -163,7 +168,7 @@ function TransactionForm({ transaction, onDone }) {
     const stillOpen = Boolean(formRef.current);
     const report = addAnother && stillOpen ? setNotice : showToast;
     report(transaction ? { message: 'השינויים נשמרו' } : {
-      message: <>נשמרה {type}: <Money agorot={toAgorot(amount)} /> · <bdi>{category.trim()}</bdi></>,
+      message: <>נשמרה {type}: <Money agorot={toAgorot(amount)} /> · <Bidi>{category.trim()}</Bidi></>,
       actionLabel: 'ביטול',
       onAction: () => undo(saved, report),
     });
@@ -182,7 +187,12 @@ function TransactionForm({ transaction, onDone }) {
     <>
       <DialogHeader>
         <DialogTitle>{transaction ? 'עריכת פעולה' : newTitle}</DialogTitle>
-        {merchant && <p className="text-sm text-muted-foreground"><bdi>{merchant}</bdi></p>}
+        {merchant && (
+          <p className="text-sm text-muted-foreground">
+            <Bidi className="font-medium text-foreground">{merchant}</Bidi>
+            {[SOURCE_LABELS[transaction.source], formatLongDate(purchaseDay(transaction))].filter(Boolean).map((detail) => ` · ${detail}`)}
+          </p>
+        )}
       </DialogHeader>
 
       <div role="status">
@@ -233,29 +243,26 @@ function TransactionForm({ transaction, onDone }) {
               {categoryOptions.map((name) => <option key={name} value={name} />)}
             </datalist>
             <FieldError name="category" errors={errors} />
+            {merchant && <p className="mt-1.5 text-xs text-muted-foreground">הקטגוריה תיזכר גם לייבוא הבא של בית העסק.</p>}
           </div>
 
           <div>
-            {/* The browser draws the field in its own language, where 03/04 can be read both ways. */}
-            <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor="transaction-date">תאריך</Label>
-              <span id="transaction-date-text" className="text-sm text-muted-foreground">{formatLongDate(fields.date)}</span>
-            </div>
-            <div className="flex gap-2">
-              <ChoiceGroup
-                label="תאריך מהיר"
-                className="shrink-0"
-                options={[{ value: today, label: 'היום' }, { value: yesterday, label: 'אתמול' }]}
-                value={fields.date}
-                onChange={(date) => setField('date', date)}
-              />
-              <Input
-                {...bind('date')}
-                type="date"
-                className="min-w-0"
-                aria-describedby={cn('transaction-date-text', errors.date && 'transaction-date-error')}
-              />
-            </div>
+            {/* A statement row is dated on the last day of the month it counts in, not on the day it was
+                bought (shown at the top), so "today" and "yesterday" are only for manual entries. */}
+            <DateField
+              {...bind('date')}
+              label={merchant ? 'תאריך לסיכום החודשי' : 'תאריך'}
+              errorId={errors.date && 'transaction-date-error'}
+              before={!merchant && (
+                <ChoiceGroup
+                  label="תאריך מהיר"
+                  className="shrink-0"
+                  options={[{ value: today, label: 'היום' }, { value: yesterday, label: 'אתמול' }]}
+                  value={fields.date}
+                  onChange={(date) => setField('date', date)}
+                />
+              )}
+            />
             <FieldError name="date" errors={errors} />
           </div>
 
@@ -272,6 +279,11 @@ function TransactionForm({ transaction, onDone }) {
         {/* Stays in reach when the sheet is taller than the screen and scrolls. */}
         <div className="sticky -bottom-card -mx-card -mb-card mt-2 flex gap-3 bg-card px-card pb-card pt-2">
           <Button type="submit" className="flex-1" disabled={saving}>{saving ? 'שומר…' : 'שמור'}</Button>
+          {transaction && (
+            <Button type="button" variant="outlineDanger" disabled={saving} onClick={() => { onDone(); deleteTransaction(transaction); }}>
+              <Trash2 size={16} aria-hidden="true" />מחיקה
+            </Button>
+          )}
           {!transaction && (
             <Button type="button" variant="outline" className="flex-1" disabled={saving} onClick={() => save({ addAnother: true })}>
               שמור והוסף עוד

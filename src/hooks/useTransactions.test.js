@@ -2,7 +2,8 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as fs from 'firebase/firestore';
 import * as authMod from 'firebase/auth';
-import { DataProvider } from '../contexts/DataContext';
+import { DataProvider, useData } from '../contexts/DataContext';
+import { ToastProvider } from '../components/ui/toast';
 import useTransactions, {
   loadMerchantCategoryMap,
   saveMerchantCategory,
@@ -248,30 +249,108 @@ describe('undoAdd', () => {
   });
 });
 
-describe('deleteTransaction and updateTransactionCategory', () => {
-  test('deleteTransaction deletes the right document and propagates errors', async () => {
-    const { result } = await renderHook();
-    await result.current.deleteTransaction('t1');
-    expect(fs.deleteDoc).toHaveBeenCalledWith({ __doc: 'transactions/t1' });
+describe('deleteTransaction', () => {
+  const [first, second] = [
+    { id: 't1', uid: 'u1', merchant: 'Shop', category: 'Food', amountAgorot: 1250 },
+    { id: 't2', uid: 'u1', category: 'Rent', amountAgorot: 500000 },
+  ];
+  let current;
+  let leavePage;
+  let root;
 
-    fs.deleteDoc.mockRejectedValueOnce(new Error('denied'));
-    await expect(result.current.deleteTransaction('t2')).rejects.toThrow('denied');
+  // The providers stay while the page that asked for the delete comes and goes, as in the app.
+  beforeEach(async () => {
+    seed.transactions = [first, second];
+    // A real listener drops a deleted document.
+    fs.deleteDoc.mockImplementation(async ({ __doc }) => {
+      seed.transactions = seed.transactions.filter((tx) => `transactions/${tx.id}` !== __doc);
+      listeners.transactions();
+    });
+    const Page = () => { current = useTransactions(); return null; };
+    const List = () => { shown = useData().transactions.map((tx) => tx.id); return null; };
+    const App = () => {
+      const [onPage, setOnPage] = React.useState(true);
+      leavePage = () => act(async () => { setOnPage(false); });
+      return <><List />{onPage && <Page />}</>;
+    };
+    mockAuthUser = { uid: 'u1' };
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => { root.render(<ToastProvider><DataProvider><App /></DataProvider></ToastProvider>); });
+    jest.useFakeTimers();
+  });
+  afterEach(async () => {
+    jest.useRealTimers();
+    await act(async () => { root.unmount(); });
+    document.body.innerHTML = '';
   });
 
-  test('updateTransactionCategory updates the document and saves the merchant category', async () => {
-    const { result } = await renderHook();
-    await expect(
-      result.current.updateTransactionCategory({ id: 't1', merchant: 'Cafe' }, 'Coffee')
-    ).resolves.toBe(true);
-    expect(fs.updateDoc).toHaveBeenCalledWith({ __doc: 'transactions/t1' }, { category: 'Coffee' });
-    expect(fs.setDoc.mock.calls[0][0]).toEqual({ __doc: 'merchantCategories/u1_cafe' });
+  let shown;
+  const remove = (tx) => act(async () => { current.deleteTransaction(tx); });
+  const wait = (ms) => act(async () => { jest.advanceTimersByTime(ms); });
+  const undoButtons = () => [...document.querySelectorAll('[role=status] button')];
+  const undo = (button) => act(async () => { button.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  const message = () => document.querySelector('[role=status]').textContent;
+
+  test('the transaction is gone at once, and the document only when the undo time is over', async () => {
+    await remove(first);
+    expect(shown).toEqual(['t2']);
+    expect(message()).toContain('Shop');
+    expect(message()).toContain('12.50');
+    await wait(5900);
+    expect(fs.deleteDoc).not.toHaveBeenCalled();
+    await wait(200);
+    expect(fs.deleteDoc.mock.calls).toEqual([[{ __doc: 'transactions/t1' }]]);
+    expect(shown).toEqual(['t2']);
   });
 
-  test('updateTransactionCategory returns false and writes nothing when signed out', async () => {
-    const { result } = await renderHook();
-    currentUser = null;
-    await expect(result.current.updateTransactionCategory({ id: 't1' }, 'x')).resolves.toBe(false);
-    expect(fs.updateDoc).not.toHaveBeenCalled();
+  test('undo brings it back and nothing is ever deleted', async () => {
+    await remove(first);
+    await undo(undoButtons()[0]);
+    expect(shown).toEqual(['t1', 't2']);
+    await wait(10000);
+    expect(fs.deleteDoc).not.toHaveBeenCalled();
+  });
+
+  test('several in a row each have their own undo and their own time', async () => {
+    await remove(first);
+    await wait(3000);
+    await remove(second);
+    expect(shown).toEqual([]);
+    await undo(undoButtons()[0]);
+    expect(shown).toEqual(['t1']);
+    await wait(6000);
+    expect(fs.deleteDoc.mock.calls).toEqual([[{ __doc: 'transactions/t2' }]]);
+    expect(shown).toEqual(['t1']);
+  });
+
+  test('leaving the page changes nothing: it can still be undone, or deleted in the end', async () => {
+    await remove(first);
+    await remove(second);
+    await leavePage();
+    await undo(undoButtons()[0]);
+    expect(shown).toEqual(['t1']);
+    await wait(6000);
+    expect(fs.deleteDoc.mock.calls).toEqual([[{ __doc: 'transactions/t2' }]]);
+  });
+
+  test('when the delete fails the transaction comes back, and a message says so', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    fs.deleteDoc.mockRejectedValue(new Error('denied'));
+    await remove(first);
+    await wait(6000);
+    expect(shown).toEqual(['t1', 't2']);
+    expect(message()).toContain('המחיקה נכשלה');
+  });
+
+  test('one that was deleted elsewhere in the meantime is not deleted again', async () => {
+    await remove(first);
+    seed.transactions = [second];
+    await act(async () => { listeners.transactions(); });
+    await wait(6000);
+    expect(fs.deleteDoc).not.toHaveBeenCalled();
+    expect(message()).toBe('');
   });
 });
 

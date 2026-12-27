@@ -28,6 +28,7 @@ beforeEach(() => {
     categories: ['rent', 'gifts', 'salary', 'travel'],
     saveTransaction: jest.fn().mockResolvedValue(SAVED),
     undoAdd: jest.fn().mockResolvedValue(),
+    deleteTransaction: jest.fn(),
   };
   useTransactions.mockImplementation(() => hook);
   onOpenChange = jest.fn();
@@ -364,7 +365,9 @@ describe('saving', () => {
 
 describe('editing', () => {
   const manual = { id: 't9', type: TYPE.INCOME, date: '2025-03-05', category: 'salary', amountAgorot: 1999, description: 'bonus' };
-  const imported = { id: 't8', type: TYPE.EXPENSE, date: '2025-03-31', category: 'food', amountAgorot: 4200, merchant: 'Shop', source: SOURCE.MAX };
+  const imported = {
+    id: 't8', type: TYPE.EXPENSE, date: '2025-03-31', originalDate: '2025-03-04', category: 'food', amountAgorot: 4200, merchant: 'Shop', source: SOURCE.MAX,
+  };
 
   test('shows the stored values, including the type, and saves them back to the same transaction', async () => {
     await open({ transaction: manual });
@@ -380,6 +383,11 @@ describe('editing', () => {
     expect(dialog()).toBeNull();
   });
 
+  test('the amount is written the way one would type it', async () => {
+    await open({ transaction: { ...manual, amountAgorot: 14990 } });
+    expect(field('amount').value).toBe('149.90');
+  });
+
   test('clearing the description is saved, so the old text does not stay behind', async () => {
     await open({ transaction: manual });
     await type('description', '');
@@ -393,6 +401,25 @@ describe('editing', () => {
     expect(field('description')).toBeNull();
     await submit();
     expect(hook.saveTransaction.mock.calls[0][0].formData).toEqual({ date: '2025-03-31', category: 'food', amount: '42' });
+  });
+
+  test('an imported transaction says when and with which card it was bought, apart from the date it counts in', async () => {
+    await open({ transaction: imported });
+    expect(dialog().textContent).toContain('4 במרץ 2025');
+    expect(dialog().textContent).toContain('Max');
+    expect(field('date').value).toBe('2025-03-31');
+    // "Today" makes no sense for a statement row.
+    expect(choice('היום')).toBeUndefined();
+  });
+
+  test('delete closes the dialog and hands the transaction over; a new one has nothing to delete', async () => {
+    await open({ transaction: manual });
+    await click(button('מחיקה'));
+    expect(hook.deleteTransaction).toHaveBeenCalledWith(manual);
+    expect(dialog()).toBeNull();
+    document.body.innerHTML = '';
+    await open();
+    expect(button('מחיקה')).toBeUndefined();
   });
 
   test('for an imported transaction the other type is a refund', async () => {
