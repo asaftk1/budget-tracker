@@ -5,10 +5,17 @@ import { TYPE, UNCATEGORIZED } from '../constants';
 // Bucket key for a Date: year and zero-based month. Matches how the charts pick a month.
 export const monthKeyOf = (date) => `${date.getFullYear()}-${date.getMonth()}`;
 
+// A credit on a card statement gives money back for something that was bought. The importer stores it
+// with the income type, and only imported transactions have a source, so nothing has to be written to
+// tell them apart. (Imports from before March 2026 have no source: their refunds still look like income.)
+export const isRefund = (tx) => tx.type === TYPE.INCOME && Boolean(tx.source);
+
 // One pass over the transactions. Returns:
 //   totalIncome, totalExpense      integer agorot
 //   expensesByCategory             { [category]: agorot }, uncategorised under UNCATEGORIZED
 //   monthly                        { [monthKey]: { income, expense } } for the requested monthKeys
+// A refund is not income. It lowers the spending of the category and month it appears in, so any of the
+// expense figures can be zero or negative (bought in one month, returned in the next).
 // monthKeys are monthKeyOf() strings; a transaction counts toward a month by its date, and one
 // with an invalid or missing date still counts toward the totals and categories.
 export function summarizeTransactions(transactions, monthKeys = []) {
@@ -20,11 +27,12 @@ export function summarizeTransactions(transactions, monthKeys = []) {
   const trackMonths = monthKeys.length > 0;
 
   for (const tx of transactions || []) {
-    const isIncome = tx.type === TYPE.INCOME;
-    const isExpense = !isIncome && tx.type === TYPE.EXPENSE;
-    if (!isIncome && !isExpense) continue;
+    const { type } = tx;
+    if (type !== TYPE.INCOME && type !== TYPE.EXPENSE) continue;
+    const refund = isRefund(tx);
+    const isIncome = type === TYPE.INCOME && !refund;
 
-    const agorot = getAgorot(tx);
+    const agorot = refund ? -getAgorot(tx) : getAgorot(tx);
 
     if (isIncome) {
       totalIncome += agorot;
@@ -44,6 +52,18 @@ export function summarizeTransactions(transactions, monthKeys = []) {
   }
 
   return { totalIncome, totalExpense, expensesByCategory, monthly };
+}
+
+// Categories for a chart or a list of bars, biggest first. A category that refunds brought below zero has
+// no share of the spending: it comes apart, as the amount credited. One that nets to zero is left out.
+export function rankCategories(expensesByCategory) {
+  const entries = Object.entries(expensesByCategory)
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+  return {
+    spent: entries.filter(({ value }) => value > 0),
+    credited: entries.filter(({ value }) => value < 0).map(({ name, value }) => ({ name, value: -value })).reverse(),
+  };
 }
 
 // Group transactions by calendar day (key "YYYY-MM-DD") for one month ("YYYY-MM"), oldest day first.

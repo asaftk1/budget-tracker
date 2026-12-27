@@ -51,6 +51,15 @@ describe('Dashboard money display', () => {
     expect(text).toContain('59,921.98 ₪'); // balance: income minus 5 agorot
   });
 
+  test.each([['Dashboard', Dashboard], ['Analytics', AnalyticsPage]])('a card refund lowers the spending on %s', async (name, Page) => {
+    mockDocs = [
+      { id: '1', type: TYPE.EXPENSE, date: day(1), category: 'clothes', amountAgorot: 50000, source: 'max' },
+      { id: '2', type: TYPE.INCOME, date: day(2), category: 'clothes', amountAgorot: 12000, source: 'max' },
+    ];
+    const text = await render(Page);
+    expect(text).toContain('סה״כ הוצאות380.00 ₪');
+  });
+
   test('a hundred charges of 0.10 add up to exactly 10.00', async () => {
     mockDocs = Array.from({ length: 100 }, (_, i) => ({
       id: `e${i}`, type: TYPE.EXPENSE, date: day(5), category: 'x', amount: 0.1,

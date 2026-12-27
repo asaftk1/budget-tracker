@@ -42,10 +42,6 @@ export default function Dashboard() {
 
     const balance = totalIncome - totalExpense;
 
-    const pieData = useMemo(
-        () => Object.entries(expensesByCategory).map(([category, value]) => ({ name: category, value })),
-        [expensesByCategory]
-    );
     // The five most recent transactions.
     const recentTransactions = useMemo(
         () => [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5),
@@ -157,8 +153,8 @@ export default function Dashboard() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    {pieData.length > 0 ? (
-                        <ExpenseBreakdown data={pieData} total={totalExpense} />
+                    {Object.values(expensesByCategory).some((value) => value !== 0) ? (
+                        <ExpenseBreakdown expensesByCategory={expensesByCategory} total={totalExpense} />
                     ) : (
                         <StateMessage icon={PieChartIcon} compact>
                             <p className="text-muted-foreground">אין עדיין הוצאות להצגה</p>

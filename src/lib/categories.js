@@ -1,4 +1,4 @@
-import { TYPE } from '../constants';
+import { isRefund } from './summaries';
 
 // Category name helpers. One definition of "the same category", used by every page and hook,
 // so uniqueness is case-insensitive and ignores extra spaces everywhere.
@@ -46,9 +46,8 @@ export function frequentCategories(transactions, type, limit = 6) {
   const uses = new Map(); // category key -> { name, manual, total }
   for (const tx of transactions || []) {
     const key = categoryKey(tx.category);
-    if (tx.type !== type || !key) continue;
-    // A card credit is a refund: its category is what was bought, not a kind of income.
-    if (tx.source && type === TYPE.INCOME) continue;
+    // The category of a refund is what was bought, not a kind of income.
+    if (tx.type !== type || !key || isRefund(tx)) continue;
 
     const entry = uses.get(key) || { name: cleanCategoryName(tx.category), manual: 0, total: 0 };
     entry.total += 1;

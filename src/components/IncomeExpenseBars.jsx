@@ -2,6 +2,9 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Toolti
 import { displayMoney } from './Money';
 import { CHART_COLORS } from '../constants';
 
+// A bar cannot go below the axis: a period in which refunds exceed the spending shows no expense bar.
+const atLeastZero = (key) => (row) => Math.max(0, row[key]);
+
 // Income and expense bars side by side, shared by the Dashboard and Analytics.
 //   data:       rows with the x label and two values in shekels (chart libraries take shekels)
 //   xKey, incomeKey, expenseKey: field names in each row
@@ -49,7 +52,7 @@ export default function IncomeExpenseBars({
             wrapperStyle={{ direction: 'rtl', paddingBottom: 8 }}
           />
           <Bar dataKey={incomeKey} fill={CHART_COLORS.income} name={incomeName} radius={[6, 6, 0, 0]} maxBarSize={maxBarSize} />
-          <Bar dataKey={expenseKey} fill={CHART_COLORS.expense} name={expenseName} radius={[6, 6, 0, 0]} maxBarSize={maxBarSize} />
+          <Bar dataKey={atLeastZero(expenseKey)} fill={CHART_COLORS.expense} name={expenseName} radius={[6, 6, 0, 0]} maxBarSize={maxBarSize} />
         </BarChart>
       </ResponsiveContainer>
     </div>

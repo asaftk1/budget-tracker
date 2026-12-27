@@ -15,7 +15,9 @@ import { amountError, formatMoney, fromAgorot, getAgorot, toAgorot, MAX_AMOUNT_A
 import { cn } from '../lib/utils';
 import { SAVE_FAILED_MESSAGE, TYPE } from '../constants';
 
-const TYPE_OPTIONS = [TYPE.EXPENSE, TYPE.INCOME].map((type) => ({ value: type, label: type }));
+const TYPE_OPTIONS = [{ value: TYPE.EXPENSE, label: TYPE.EXPENSE }, { value: TYPE.INCOME, label: TYPE.INCOME }];
+// On a card statement, money coming in is a refund (see isRefund in lib/summaries).
+const CARD_TYPE_OPTIONS = [TYPE_OPTIONS[0], { value: TYPE.INCOME, label: 'זיכוי' }];
 
 // Form messages for amountError() codes.
 const AMOUNT_MESSAGES = {
@@ -202,7 +204,7 @@ function TransactionForm({ transaction, onDone }) {
 
       <form ref={formRef} noValidate className="mt-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
         <div className="space-y-4">
-          <ChoiceGroup label="סוג פעולה" variant="segments" options={TYPE_OPTIONS} value={type} onChange={setType} />
+          <ChoiceGroup label="סוג פעולה" variant="segments" options={transaction?.source ? CARD_TYPE_OPTIONS : TYPE_OPTIONS} value={type} onChange={setType} />
 
           <div>
             <Label htmlFor="transaction-amount">סכום</Label>

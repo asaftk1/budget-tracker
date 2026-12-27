@@ -1,5 +1,6 @@
-import { AlertCircle, Pencil, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertCircle, Pencil, Trash2, TrendingDown, TrendingUp, Undo2 } from 'lucide-react';
 import { getAgorot } from '../lib/money';
+import { isRefund } from '../lib/summaries';
 import { TYPE } from '../constants';
 import { cn } from '../lib/utils';
 import Money from './Money';
@@ -14,8 +15,9 @@ import Money from './Money';
 const ICON_BUTTON = 'inline-flex size-9 shrink-0 items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelete, onMissingCategory }) {
-  const isIncome = tx.type === TYPE.INCOME;
-  const TypeIcon = isIncome ? TrendingUp : TrendingDown;
+  const refund = isRefund(tx);
+  const isIncome = tx.type === TYPE.INCOME && !refund;
+  const TypeIcon = refund ? Undo2 : isIncome ? TrendingUp : TrendingDown;
 
   const merchantLabel = tx.merchant || tx.description || <span className="font-normal text-muted-foreground">ללא שם</span>;
   const amount = <Money agorot={getAgorot(tx)} />;
@@ -27,7 +29,7 @@ export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelet
         isIncome ? 'bg-income-soft text-income' : 'bg-muted text-expense'
       )}
     >
-      <TypeIcon size={12} aria-hidden="true" />{tx.type}
+      <TypeIcon size={12} aria-hidden="true" />{refund ? 'זיכוי' : tx.type}
     </span>
   );
 

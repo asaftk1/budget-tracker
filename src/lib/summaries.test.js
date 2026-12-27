@@ -1,6 +1,8 @@
-import { summarizeTransactions, groupTransactionsByDate, groupTransactionsByDay, monthKeyOf } from './summaries';
+import {
+  summarizeTransactions, groupTransactionsByDate, groupTransactionsByDay, monthKeyOf, isRefund, rankCategories,
+} from './summaries';
 import { sumAgorot, sumAgorotBy, getAgorot } from './money';
-import { TYPE, UNCATEGORIZED } from '../constants';
+import { SOURCE, TYPE, UNCATEGORIZED } from '../constants';
 
 // Deterministic pseudo-random data (no flakiness).
 let seed = 7;
@@ -188,5 +190,53 @@ describe('monthKeyOf', () => {
   test('uses the year and the zero-based month', () => {
     expect(monthKeyOf(new Date(2025, 0, 15))).toBe('2025-0');
     expect(monthKeyOf(new Date(2025, 11, 31))).toBe('2025-11');
+  });
+});
+
+describe('refunds', () => {
+  const bought = (category, amountAgorot, date = '2025-04-03') => ({ type: TYPE.EXPENSE, source: SOURCE.MAX, category, amountAgorot, date });
+  const refund = (category, amountAgorot, date = '2025-04-20') => ({ type: TYPE.INCOME, source: SOURCE.MAX, category, amountAgorot, date });
+  const salary = { type: TYPE.INCOME, category: 'pay', amountAgorot: 100000, date: '2025-04-10' };
+  const APRIL = monthKeyOf(new Date('2025-04-01'));
+  const MAY = monthKeyOf(new Date('2025-05-01'));
+
+  test('a credit on a card statement is a refund; income entered by hand is not', () => {
+    expect(isRefund(refund('clothes', 100))).toBe(true);
+    expect(isRefund(salary)).toBe(false);
+    expect(isRefund(bought('clothes', 100))).toBe(false);
+  });
+
+  test('a refund lowers the spending of its category and month and is not income', () => {
+    const result = summarizeTransactions([salary, bought('clothes', 5000), bought('food', 3000), refund('clothes', 2000)], [APRIL]);
+    expect(result.totalIncome).toBe(100000);
+    expect(result.totalExpense).toBe(6000);
+    expect(result.expensesByCategory).toEqual({ clothes: 3000, food: 3000 });
+    expect(result.monthly[APRIL]).toEqual({ income: 100000, expense: 6000 });
+  });
+
+  test('what is left does not depend on whether a credit counts as income or as less spending', () => {
+    const list = [salary, bought('clothes', 5000), refund('clothes', 2000)];
+    const { totalIncome, totalExpense } = summarizeTransactions(list);
+    expect(totalIncome - totalExpense).toBe(100000 - 5000 + 2000);
+  });
+
+  test('it counts in the month and category where it appears, which can go below zero', () => {
+    const result = summarizeTransactions([bought('gadgets', 5000, '2025-04-30'), refund('gadgets', 5000, '2025-05-31')], [APRIL, MAY]);
+    expect(result.monthly[APRIL].expense).toBe(5000);
+    expect(result.monthly[MAY].expense).toBe(-5000);
+    expect(result.expensesByCategory).toEqual({ gadgets: 0 });
+  });
+});
+
+describe('rankCategories', () => {
+  test('only categories with money spent are ranked; the ones in credit come apart, as positive amounts', () => {
+    expect(rankCategories({ food: 3000, gadgets: -500, rent: 9000, clothes: 0, games: -900 })).toEqual({
+      spent: [{ name: 'rent', value: 9000 }, { name: 'food', value: 3000 }],
+      credited: [{ name: 'games', value: 900 }, { name: 'gadgets', value: 500 }],
+    });
+  });
+
+  test('nothing in, nothing out', () => {
+    expect(rankCategories({})).toEqual({ spent: [], credited: [] });
   });
 });

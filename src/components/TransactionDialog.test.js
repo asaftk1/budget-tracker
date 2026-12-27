@@ -395,6 +395,14 @@ describe('editing', () => {
     expect(hook.saveTransaction.mock.calls[0][0].formData).toEqual({ date: '2025-03-31', category: 'food', amount: '42' });
   });
 
+  test('for an imported transaction the other type is a refund', async () => {
+    await open({ transaction: { ...imported, type: TYPE.INCOME } });
+    expect(checked()).toContain('זיכוי');
+    expect(choice(TYPE.INCOME)).toBeUndefined();
+    await submit();
+    expect(hook.saveTransaction.mock.calls[0][0].type).toBe(TYPE.INCOME);
+  });
+
   test('an edit offers neither "add another" nor undo', async () => {
     await open({ transaction: manual });
     expect(button('שמור והוסף עוד')).toBeUndefined();

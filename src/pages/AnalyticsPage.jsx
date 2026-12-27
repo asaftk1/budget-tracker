@@ -28,14 +28,6 @@ export default function AnalyticsPage() {
     () => summarizeTransactions(filtered),
     [filtered]
   );
-  const totalExpenses = totalExpense;
-
-  const pieData = useMemo(() => {
-    const entries = Object.entries(expensesByCategory)
-      .map(([category, value]) => ({ name: category, value }))
-      .sort((a, b) => b.value - a.value);
-    return entries;
-  }, [expensesByCategory]);
 
   // The bar chart takes shekels; the sums themselves are exact agorot.
   const chartData = useMemo(() => [{
@@ -75,8 +67,8 @@ export default function AnalyticsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {pieData.length > 0 ? (
-              <ExpenseBreakdown data={pieData} total={totalExpenses} />
+            {Object.values(expensesByCategory).some((value) => value !== 0) ? (
+              <ExpenseBreakdown expensesByCategory={expensesByCategory} total={totalExpense} />
             ) : (
               <StateMessage icon={PieChartIcon} compact>
                 <p className="text-muted-foreground">אין נתונים</p>

@@ -50,6 +50,13 @@ describe('TransactionRow card variant', () => {
     expect(c.querySelector('.text-income').textContent).toBe(TYPE.INCOME);
   });
 
+  test('a credit from a card is labelled as a refund, not as income', async () => {
+    const c = await render(<TransactionRow tx={{ ...income, category: 'food', source: 'max' }} variant="card" {...handlers()} />);
+    expect(c.textContent).toContain('זיכוי');
+    expect(c.textContent).not.toContain(TYPE.INCOME);
+    expect(c.querySelector('.text-income')).toBeNull();
+  });
+
   test('a transaction without a category shows a dash and the missing-category button', async () => {
     const h = handlers();
     const c = await render(<TransactionRow tx={income} variant="card" {...h} />);

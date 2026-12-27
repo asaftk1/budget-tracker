@@ -49,8 +49,10 @@ section wins). The user approved the direction and the decisions here.
   displayed month's year, and falls back to `date`.
 - **Savings suggestions** are off the home screen until their logic is fixed; propose the fix first. The
   `Suggestions` component is kept, unused, for when they come back.
-- **Refunds counted as income**: propose a fix that also covers saved transactions and wait for approval
-  before building the home screen.
+- **Refunds** (approved, done): a credit on a card statement (`type` income and a `source`) is a refund. It
+  lowers the spending of the category and month it appears in and is not income. Calculation only: nothing is
+  written. Every screen gets it from `summarizeTransactions` and `isRefund` in `src/lib/summaries.js`. A
+  category or month can therefore net to zero or below; `rankCategories` keeps those out of bars and shares.
 - **Max category names** wait for Phase 3, together with merging categories. The timezone issue in
   `summaries.js` stays as it is.
 
@@ -104,12 +106,15 @@ section wins). The user approved the direction and the decisions here.
 - `TransactionRow` names a manual entry by its description. Entries without one still say "ללא שם"; step 4
   changes that.
 
+### For the Phase 3 proposals (do not build yet)
+
+- Refunds imported before March 2026. Those rows have no `source`, so they still count as income. Marking them
+  needs a new field and the user's confirmation, for example for incomes whose category also has expenses.
+
 ### Facts to remember for the next steps
 
 - Before commit `56d1c86` (2026-03-16) the importer saved no `source` and no `merchant`, and put the merchant
   name in `category` for Isracard. A refund imported back then cannot be told apart from real income.
-- A refund does not change "left" (income and expenses are both too high by the same amount). It distorts the
-  "spent" and "income" numbers, and it makes a month without a salary look like it has income.
 
 ### Test hooks
 
