@@ -12,7 +12,7 @@ export const CardHeader = ({ className, ...props }) => (
 export const CardTitle = ({ className, ...props }) => (
   // Content arrives through props (children); the linter cannot see it through the spread.
   // eslint-disable-next-line jsx-a11y/heading-has-content
-  <h3 className={cn("text-section", className)} {...props} />
+  <h2 className={cn("text-section", className)} {...props} />
 );
 
 // A quiet line under or instead of a title (labels of figures, hints).

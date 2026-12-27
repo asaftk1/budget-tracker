@@ -4,6 +4,7 @@ import Dashboard from './Dashboard';
 import AnalyticsPage from './AnalyticsPage';
 import CategoriesPage from './CategoriesPage';
 import { useData } from '../contexts/DataContext';
+import { MonthProvider } from '../contexts/MonthContext';
 import { TYPE } from '../constants';
 
 jest.mock('../firebase', () => ({ db: {} }));
@@ -13,6 +14,8 @@ jest.mock('firebase/firestore', () => ({
   addDoc: jest.fn(), deleteDoc: jest.fn(), doc: jest.fn(),
 }));
 jest.mock('../contexts/DataContext', () => ({ useData: jest.fn() }));
+// Virtual: the installed Jest cannot resolve react-router-dom v7 (it only ships an exports map).
+jest.mock('react-router-dom', () => ({ Link: ({ to, children }) => <a href={to}>{children}</a> }), { virtual: true });
 jest.mock('recharts', () => {
   const Passthrough = ({ children }) => <div>{children}</div>;
   return new Proxy({}, { get: () => Passthrough });
@@ -30,7 +33,7 @@ async function render(Page, data) {
   useData.mockReturnValue({ ...base, ...data });
   const container = document.createElement('div');
   document.body.appendChild(container);
-  await act(async () => { createRoot(container).render(<Page />); });
+  await act(async () => { createRoot(container).render(<MonthProvider><Page /></MonthProvider>); });
   return container;
 }
 const status = () => document.body.querySelector('[role=status]')?.textContent;
@@ -67,7 +70,7 @@ describe.each(PAGES)('%s states', (name, Page, key, rows, emptyText) => {
     expect(document.body.textContent).not.toContain(emptyText);
     expect(document.body.textContent).not.toContain('טוען');
     // The content is still there: each page shows something that comes from the data.
-    const expected = { Dashboard: 'יתרה נוכחית', Analytics: 'פילוח הוצאות', Categories: 'Food' }[name];
+    const expected = { Dashboard: 'הוצאת עד היום', Analytics: 'פילוח הוצאות', Categories: 'Food' }[name];
     expect(document.body.textContent).toContain(expected);
   });
 

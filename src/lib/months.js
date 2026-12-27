@@ -12,8 +12,11 @@ export const monthsBetween = (from, to) => dayjs(`${to}-01`).diff(`${from}-01`, 
 
 const LONG = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-// "2026-12" -> "דצמבר 2026"
-export const formatMonth = (month) => LONG.format(new Date(`${month}-01T00:00:00Z`));
+const SHORT = new Intl.DateTimeFormat('he-IL', { month: 'short', timeZone: 'UTC' });
+const firstDay = (month) => new Date(`${month}-01T00:00:00Z`);
+
+export const formatMonth = (month) => LONG.format(firstDay(month)); // "2026-12" -> "דצמבר 2026"
+export const formatMonthShort = (month) => SHORT.format(firstDay(month)); // "2026-12" -> "דצמ׳"
 
 // The months to choose from, newest first: every month that has transactions, this month and the one shown.
 export function monthOptions(transactions, shown) {

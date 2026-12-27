@@ -1,168 +1,133 @@
-import { useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card';
-import { BarChart3, Clock, PieChart as PieChartIcon, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
-import Money from '../components/Money';
-import IncomeExpenseBars from '../components/IncomeExpenseBars';
-import ExpenseBreakdown from '../components/ExpenseBreakdown';
-import { formatDisplayDate } from '../lib/formatDate';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { useData } from '../contexts/DataContext';
+import { BarChart3, Clock, PieChart, Plus, Upload } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import CategoryBars from '../components/CategoryBars';
+import ImportDialog from '../components/ImportDialog';
+import MonthStepper from '../components/MonthStepper';
+import MonthSummary from '../components/MonthSummary';
 import PageState, { StateMessage } from '../components/PageState';
-import { getAgorot, fromAgorot } from '../lib/money';
-import { summarizeTransactions, monthKeyOf } from '../lib/summaries';
+import RecurringCharges from '../components/RecurringCharges';
+import SpendingByMonth from '../components/SpendingByMonth';
+import TransactionDialog from '../components/TransactionDialog';
+import TransactionRow from '../components/TransactionRow';
+import { useData } from '../contexts/DataContext';
+import { useMonth } from '../contexts/MonthContext';
+import { findRecurringCharges } from '../insights/recurringCharges';
+import { formatMonth } from '../lib/months';
+import { monthOverview, spendingByMonth } from '../lib/monthOverview';
+import { monthOf, sortByPurchaseDay } from '../lib/transactions';
 import { TYPE } from '../constants';
 
+const RECENT = 6;
+
+// The home screen: one month at a glance. How much was spent and is left, on what, and what was bought
+// last; then the months before it and what is charged every month.
 export default function Dashboard() {
-    const { transactions, loading, error } = useData();
+  const { transactions, loading, error } = useData();
+  const { month, setMonth } = useMonth();
+  const today = dayjs().format('YYYY-MM-DD');
+  // The props of the transaction form while it is open: { transaction } to edit, or defaults for a new one.
+  const [form, setForm] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
-    // One pass over the transactions for everything the page shows. Money stays in integer
-    // agorot until it is displayed or handed to a chart.
-    const currentMonth = dayjs().format('YYYY-MM');
-    const { totalIncome, totalExpense, expensesByCategory, chartData } = useMemo(() => {
-        // The last six months, oldest first.
-        const months = Array.from({ length: 6 }, (_, i) => {
-            const date = dayjs().startOf('month').subtract(5 - i, 'month').toDate();
-            return { key: monthKeyOf(date), label: date.toLocaleString('he-IL', { month: 'short' }) };
-        });
+  const overview = useMemo(() => monthOverview(transactions, month, today), [transactions, month, today]);
+  const months = useMemo(() => spendingByMonth(transactions, month, today), [transactions, month, today]);
+  const recurring = useMemo(() => findRecurringCharges(transactions, today), [transactions, today]);
+  const recent = useMemo(
+    () => sortByPurchaseDay(transactions.filter((tx) => monthOf(tx) === month), { newestFirst: true }).slice(0, RECENT),
+    [transactions, month]
+  );
 
-        const summary = summarizeTransactions(transactions, months.map(m => m.key));
+  // Income added while looking at an earlier month belongs to that month.
+  const addIncome = () => setForm({
+    initialType: TYPE.INCOME,
+    initialDate: month === today.slice(0, 7) ? today : dayjs(`${month}-01`).endOf('month').format('YYYY-MM-DD'),
+  });
 
-        // Charts take shekels; the sums themselves are exact agorot.
-        return {
-            ...summary,
-            chartData: months.map(({ key, label }) => ({
-                month: label,
-                income: fromAgorot(summary.monthly[key].income),
-                expense: fromAgorot(summary.monthly[key].expense),
-            })),
-        };
-        // currentMonth makes the six-month window roll over when the month changes.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [transactions, currentMonth]);
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <div className="md:w-fit">
+        <h1 className="sr-only">סיכום חודשי</h1>
+        <MonthStepper transactions={transactions} />
+      </div>
 
-    const balance = totalIncome - totalExpense;
+      <PageState
+        loading={loading}
+        error={error}
+        hasData={transactions.length > 0}
+        isEmpty={transactions.length === 0}
+        emptyMessage="אין עדיין פעולות. אפשר להוסיף הוצאה, או לייבא דף אשראי מ-Max או מישראכרט."
+        emptyActions={(
+          <>
+            <Button onClick={() => setForm({})}><Plus size={18} aria-hidden="true" />הוספת הוצאה</Button>
+            <Button variant="outline" onClick={() => setImportOpen(true)}><Upload size={18} aria-hidden="true" />ייבוא קובץ אשראי</Button>
+          </>
+        )}
+      >
+        <MonthSummary month={month} today={today} overview={overview} onAddIncome={addIncome} onImport={() => setImportOpen(true)} />
 
-    // The five most recent transactions.
-    const recentTransactions = useMemo(
-        () => [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5),
-        [transactions]
-    );
+        <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <PieChart size={20} className="text-muted-foreground" aria-hidden="true" />על מה הוצאתי
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {overview.categories.spent.length + overview.categories.credited.length > 0 ? (
+                <CategoryBars {...overview.categories} />
+              ) : (
+                <StateMessage icon={PieChart} compact>
+                  <p className="text-muted-foreground">אין הוצאות ב{formatMonth(month)}</p>
+                </StateMessage>
+              )}
+            </CardContent>
+          </Card>
 
-    return (
-        <div className="space-y-section">
-            <h1 className="text-title">מעקב הוצאות והכנסות</h1>
-
-            <PageState
-                loading={loading}
-                error={error}
-                hasData={transactions.length > 0}
-                isEmpty={transactions.length === 0}
-                emptyMessage="אין עדיין פעולות. הוסף/י פעולה או ייבא/י קובץ אשראי בעמוד הפעולות."
-            >
-
-            {/* Balance cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Card className="p-card">
-                    <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary" aria-hidden="true">
-                            <Wallet size={20} />
-                        </span>
-                        <p className="text-sm font-medium text-muted-foreground">יתרה נוכחית</p>
-                    </div>
-                    <p className={`mt-3 text-3xl font-bold ${balance >= 0 ? 'text-income' : 'text-expense'}`}>
-                        <Money agorot={balance} />
-                    </p>
-                </Card>
-                <Card className="p-card">
-                    <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-income-soft text-income" aria-hidden="true">
-                            <TrendingUp size={20} />
-                        </span>
-                        <p className="text-sm font-medium text-muted-foreground">סה״כ הכנסות</p>
-                    </div>
-                    <p className="mt-3 text-3xl font-bold text-income"><Money agorot={totalIncome} /></p>
-                </Card>
-                <Card className="p-card">
-                    <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-muted text-expense" aria-hidden="true">
-                            <TrendingDown size={20} />
-                        </span>
-                        <p className="text-sm font-medium text-muted-foreground">סה״כ הוצאות</p>
-                    </div>
-                    <p className="mt-3 text-3xl font-bold text-expense"><Money agorot={totalExpense} /></p>
-                </Card>
-            </div>
-
-            {/* Chart and recent transactions */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-                {/* Income vs Expense Chart */}
-                <Card className="lg:col-span-3">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <BarChart3 size={20} className="text-muted-foreground" aria-hidden="true" />
-                            הכנסות מול הוצאות (6 חודשים אחרונים)
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <IncomeExpenseBars
-                            data={chartData}
-                            xKey="month"
-                            incomeKey="income"
-                            expenseKey="expense"
-                            incomeName="הכנסה"
-                            expenseName="הוצאה"
-                            ariaLabel="גרף עמודות של הכנסות והוצאות בששת החודשים האחרונים"
-                        />
-                    </CardContent>
-                </Card>
-
-                {/* Recent Transactions */}
-                <Card className="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Clock size={20} className="text-muted-foreground" aria-hidden="true" />
-                            פעולות אחרונות
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <ul className="divide-y">
-                            {recentTransactions.map((tx) => (
-                                <li key={tx.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                                    <div className="min-w-0">
-                                        <p className="truncate font-medium text-foreground">{tx.category || '—'}</p>
-                                        <p className="text-sm text-muted-foreground">{formatDisplayDate(tx.date)}</p>
-                                    </div>
-                                    <Money
-                                        agorot={getAgorot(tx)}
-                                        prefix={tx.type === TYPE.INCOME ? '+' : '-'}
-                                        className={`shrink-0 font-semibold ${tx.type === TYPE.INCOME ? 'text-income' : 'text-expense'}`}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Expense breakdown */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <PieChartIcon size={20} className="text-muted-foreground" aria-hidden="true" />
-                        פילוח הוצאות לפי קטגוריה
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {Object.values(expensesByCategory).some((value) => value !== 0) ? (
-                        <ExpenseBreakdown expensesByCategory={expensesByCategory} total={totalExpense} />
-                    ) : (
-                        <StateMessage icon={PieChartIcon} compact>
-                            <p className="text-muted-foreground">אין עדיין הוצאות להצגה</p>
-                        </StateMessage>
-                    )}
-                </CardContent>
-            </Card>
-            </PageState>
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle className="flex items-center gap-2">
+                  <Clock size={20} className="text-muted-foreground" aria-hidden="true" />פעולות אחרונות
+                </CardTitle>
+                <Link to="/transactions" className="-my-3 rounded py-3 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  לכל הפעולות
+                </Link>
+              </div>
+            </CardHeader>
+            {recent.length > 0 ? (
+              <ul className="divide-y border-t">
+                {recent.map((tx) => (
+                  <TransactionRow key={tx.id} tx={tx} variant="card" year={month.slice(0, 4)} onEdit={(transaction) => setForm({ transaction })} />
+                ))}
+              </ul>
+            ) : (
+              <StateMessage icon={Clock} compact>
+                <p className="text-muted-foreground">אין פעולות ב{formatMonth(month)}</p>
+              </StateMessage>
+            )}
+          </Card>
         </div>
-    );
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 size={20} className="text-muted-foreground" aria-hidden="true" />הוצאות לפי חודש, ב-₪
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SpendingByMonth months={months} chosen={month} onChoose={setMonth} />
+          </CardContent>
+        </Card>
+
+        <RecurringCharges charges={recurring} />
+      </PageState>
+
+      <TransactionDialog open={Boolean(form)} onOpenChange={() => setForm(null)} {...form} />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
+    </div>
+  );
 }

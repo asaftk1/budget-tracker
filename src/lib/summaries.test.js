@@ -1,4 +1,4 @@
-import { summarizeTransactions, monthKeyOf, rankCategories } from './summaries';
+import { summarizeTransactions, rankCategories } from './summaries';
 import { sumAgorot, sumAgorotBy, getAgorot } from './money';
 import { SOURCE, TYPE, UNCATEGORIZED } from '../constants';
 
@@ -20,34 +20,26 @@ const makeTransactions = (n) => Array.from({ length: n }, () => {
 });
 
 // The previous implementation: one filter/reduce per figure.
-function naive(transactions, monthKeys) {
+function naive(transactions) {
   const income = transactions.filter((t) => t.type === TYPE.INCOME);
   const expense = transactions.filter((t) => t.type === TYPE.EXPENSE);
-  const monthly = {};
-  for (const key of monthKeys) {
-    const inMonth = (t) => monthKeyOf(new Date(t.date)) === key;
-    monthly[key] = { income: sumAgorot(income.filter(inMonth)), expense: sumAgorot(expense.filter(inMonth)) };
-  }
   return {
     totalIncome: sumAgorot(income),
     totalExpense: sumAgorot(expense),
     expensesByCategory: sumAgorotBy(expense, (t) => t.category || UNCATEGORIZED),
-    monthly,
   };
 }
 
 describe('summarizeTransactions', () => {
-  const monthKeys = Array.from({ length: 6 }, (_, i) => `2025-${i + 3}`); // Apr..Sep (zero-based months)
-
   test('matches the multi-pass implementation on 200 random datasets', () => {
     for (let k = 0; k < 200; k += 1) {
       const data = makeTransactions(Math.floor(rnd() * 80));
-      expect(summarizeTransactions(data, monthKeys)).toEqual(naive(data, monthKeys));
+      expect(summarizeTransactions(data)).toEqual(naive(data));
     }
   });
 
-  test('empty, missing and tracking-free input', () => {
-    expect(summarizeTransactions([])).toEqual({ totalIncome: 0, totalExpense: 0, expensesByCategory: {}, monthly: {} });
+  test('empty and missing input', () => {
+    expect(summarizeTransactions([])).toEqual({ totalIncome: 0, totalExpense: 0, expensesByCategory: {} });
     expect(summarizeTransactions(undefined).totalIncome).toBe(0);
     expect(summarizeTransactions([{ type: TYPE.INCOME, amountAgorot: 5 }]).totalIncome).toBe(5);
   });
@@ -78,17 +70,9 @@ describe('summarizeTransactions', () => {
     expect(result.totalIncome).toBe(999);
   });
 
-  test('a bad date counts toward the totals but not toward any month', () => {
-    const result = summarizeTransactions(
-      [{ type: TYPE.EXPENSE, amountAgorot: 100, date: 'garbage' }, { type: TYPE.EXPENSE, amountAgorot: 50, date: '2025-04-10' }],
-      ['2025-3']
-    );
-    expect(result.totalExpense).toBe(150);
-    expect(result.monthly['2025-3']).toEqual({ income: 0, expense: 50 });
-  });
-
-  test('every requested month exists in the result, even when empty', () => {
-    expect(Object.keys(summarizeTransactions([], monthKeys).monthly)).toEqual(monthKeys);
+  test('a bad date still counts toward the totals', () => {
+    const items = [{ type: TYPE.EXPENSE, amountAgorot: 100, date: 'garbage' }, { type: TYPE.EXPENSE, amountAgorot: 50 }];
+    expect(summarizeTransactions(items).totalExpense).toBe(150);
   });
 
   test('reads each transaction only once (single pass)', () => {
@@ -100,7 +84,7 @@ describe('summarizeTransactions', () => {
       date: '2025-04-01',
     });
     const items = [make(TYPE.INCOME, 5), make(TYPE.EXPENSE, 7), make(TYPE.EXPENSE, 9)];
-    summarizeTransactions(items, ['2025-3']);
+    summarizeTransactions(items);
     // The type is read at most twice per transaction (income check, then expense check), and the
     // number of reads does not grow with the number of figures calculated.
     expect(reads.count).toBeLessThanOrEqual(items.length * 2);
@@ -112,26 +96,16 @@ describe('summarizeTransactions', () => {
   });
 });
 
-describe('monthKeyOf', () => {
-  test('uses the year and the zero-based month', () => {
-    expect(monthKeyOf(new Date(2025, 0, 15))).toBe('2025-0');
-    expect(monthKeyOf(new Date(2025, 11, 31))).toBe('2025-11');
-  });
-});
-
 describe('refunds', () => {
   const bought = (category, amountAgorot, date = '2025-04-03') => ({ type: TYPE.EXPENSE, source: SOURCE.MAX, category, amountAgorot, date });
   const refund = (category, amountAgorot, date = '2025-04-20') => ({ type: TYPE.INCOME, source: SOURCE.MAX, category, amountAgorot, date });
   const salary = { type: TYPE.INCOME, category: 'pay', amountAgorot: 100000, date: '2025-04-10' };
-  const APRIL = monthKeyOf(new Date('2025-04-01'));
-  const MAY = monthKeyOf(new Date('2025-05-01'));
 
-  test('a refund lowers the spending of its category and month and is not income', () => {
-    const result = summarizeTransactions([salary, bought('clothes', 5000), bought('food', 3000), refund('clothes', 2000)], [APRIL]);
+  test('a refund lowers the spending of its category and is not income', () => {
+    const result = summarizeTransactions([salary, bought('clothes', 5000), bought('food', 3000), refund('clothes', 2000)]);
     expect(result.totalIncome).toBe(100000);
     expect(result.totalExpense).toBe(6000);
     expect(result.expensesByCategory).toEqual({ clothes: 3000, food: 3000 });
-    expect(result.monthly[APRIL]).toEqual({ income: 100000, expense: 6000 });
   });
 
   test('what is left does not depend on whether a credit counts as income or as less spending', () => {
@@ -140,11 +114,10 @@ describe('refunds', () => {
     expect(totalIncome - totalExpense).toBe(100000 - 5000 + 2000);
   });
 
-  test('it counts in the month and category where it appears, which can go below zero', () => {
-    const result = summarizeTransactions([bought('gadgets', 5000, '2025-04-30'), refund('gadgets', 5000, '2025-05-31')], [APRIL, MAY]);
-    expect(result.monthly[APRIL].expense).toBe(5000);
-    expect(result.monthly[MAY].expense).toBe(-5000);
-    expect(result.expensesByCategory).toEqual({ gadgets: 0 });
+  test('a category can net to zero or below', () => {
+    const result = summarizeTransactions([bought('gadgets', 5000), refund('gadgets', 5000), refund('games', 700)]);
+    expect(result.expensesByCategory).toEqual({ gadgets: 0, games: -700 });
+    expect(result.totalExpense).toBe(-700);
   });
 });
 

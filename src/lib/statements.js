@@ -28,3 +28,17 @@ export function importedStatements(transactions, today) {
   for (const card of Object.values(statements)) card.months = [...card.months].sort();
   return statements;
 }
+
+// A card without any statement for this long is taken to be out of use, not missing one.
+const MONTHS_IN_USE = 6;
+
+// The card statements that a month's numbers still lack: [{ source, open }]. open means a file was
+// imported before the charge date, so more charges can follow; otherwise no file was imported at all.
+export function missingStatements(transactions, month, today) {
+  if (month > today.slice(0, 7)) return [];
+  return Object.entries(importedStatements(transactions, today)).flatMap(([source, { months, lastClosed }]) => {
+    if (months.includes(month)) return month > (lastClosed ?? '') ? [{ source, open: true }] : [];
+    const before = months.filter((other) => other < month).pop();
+    return before && before >= addMonths(month, -MONTHS_IN_USE) ? [{ source, open: false }] : [];
+  });
+}

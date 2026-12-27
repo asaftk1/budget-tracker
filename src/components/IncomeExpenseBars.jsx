@@ -5,7 +5,7 @@ import { CHART_COLORS } from '../constants';
 // A bar cannot go below the axis: a period in which refunds exceed the spending shows no expense bar.
 const atLeastZero = (key) => (row) => Math.max(0, row[key]);
 
-// Income and expense bars side by side, shared by the Dashboard and Analytics.
+// Income and expense bars side by side.
 //   data:       rows with the x label and two values in shekels (chart libraries take shekels)
 //   xKey, incomeKey, expenseKey: field names in each row
 //   incomeName, expenseName:     legend and tooltip labels

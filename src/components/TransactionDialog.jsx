@@ -53,9 +53,9 @@ const amountText = (agorot) => fromAgorot(agorot).toFixed(agorot % 100 === 0 ? 0
 const emptyFields = (date) => ({ amount: '', category: '', date, description: '' });
 
 // Add a transaction, or edit the one given. Self-contained: it reads the categories, saves, and says
-// what happened. A new transaction starts as an expense dated today with the cursor in the amount, so
-// "amount, category, Enter" is all it takes.
-export default function TransactionDialog({ open, onOpenChange, transaction = null }) {
+// what happened. A new transaction starts as an expense dated today (or with initialType and
+// initialDate) with the cursor in the amount, so "amount, category, Enter" is all it takes.
+export default function TransactionDialog({ open, onOpenChange, transaction = null, initialType, initialDate }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -65,19 +65,19 @@ export default function TransactionDialog({ open, onOpenChange, transaction = nu
           (transaction ? event.target : event.target.querySelector('[name=amount]')).focus();
         }}
       >
-        <TransactionForm transaction={transaction} onDone={() => onOpenChange(false)} />
+        <TransactionForm transaction={transaction} initialType={initialType} initialDate={initialDate} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function TransactionForm({ transaction, onDone }) {
+function TransactionForm({ transaction, initialType = TYPE.EXPENSE, initialDate, onDone }) {
   const { transactions, categories, saveTransaction, undoAdd, deleteTransaction } = useTransactions();
   const showToast = useToast();
   const formRef = useRef(null);
   const [today, yesterday] = [0, 1].map((days) => dayjs().subtract(days, 'day').format('YYYY-MM-DD'));
 
-  const [type, setType] = useState(transaction?.type ?? TYPE.EXPENSE);
+  const [type, setType] = useState(transaction?.type ?? initialType);
   const [fields, setFields] = useState(() => (transaction
     ? {
       amount: amountText(getAgorot(transaction)),
@@ -85,7 +85,7 @@ function TransactionForm({ transaction, onDone }) {
       date: dayKey(transaction.date) ?? '',
       description: transaction.description ?? '',
     }
-    : emptyFields(today)));
+    : emptyFields(initialDate ?? today)));
   const [errors, setErrors] = useState({}); // by field name, and "save" for a failed write
   const [saving, setSaving] = useState(false);
   // Shown inside the dialog while it is open: what the last save did, or why this one is waiting.

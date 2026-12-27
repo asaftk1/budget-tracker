@@ -1,6 +1,5 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import Dashboard from './Dashboard';
 import AnalyticsPage from './AnalyticsPage';
 import { TYPE } from '../constants';
 import { DataProvider } from '../contexts/DataContext';
@@ -37,54 +36,23 @@ async function render(Page) {
   return plain(container.textContent);
 }
 
-describe('Dashboard money display', () => {
-  test('totals are exact sums of legacy and new documents, formatted in Hebrew ILS', async () => {
-    mockDocs = [
-      { id: '1', type: TYPE.INCOME, date: day(1), category: 'pay', amount: 0.1 },
-      { id: '2', type: TYPE.INCOME, date: day(2), category: 'pay', amount: 0.2 },
-      { id: '3', type: TYPE.EXPENSE, date: day(3), category: 'food', amountAgorot: 5, amount: 0.05 },
-      { id: '4', type: TYPE.INCOME, date: day(4), category: 'pay', amountAgorot: 5992173 },
-    ];
-    const text = await render(Dashboard);
-    expect(text).toContain('59,922.03 ₪'); // income: 10 + 20 + 5,992,173 agorot
-    expect(text).toContain('0.05 ₪'); // expense
-    expect(text).toContain('59,921.98 ₪'); // balance: income minus 5 agorot
-  });
-
-  test.each([['Dashboard', Dashboard], ['Analytics', AnalyticsPage]])('a card refund lowers the spending on %s', async (name, Page) => {
+describe('Analytics money display', () => {
+  test('a card refund lowers the spending', async () => {
     mockDocs = [
       { id: '1', type: TYPE.EXPENSE, date: day(1), category: 'clothes', amountAgorot: 50000, source: 'max' },
       { id: '2', type: TYPE.INCOME, date: day(2), category: 'clothes', amountAgorot: 12000, source: 'max' },
     ];
-    const text = await render(Page);
-    expect(text).toContain('סה״כ הוצאות380.00 ₪');
+    expect(await render(AnalyticsPage)).toContain('סה״כ הוצאות380.00 ₪');
   });
 
-  test('a hundred charges of 0.10 add up to exactly 10.00', async () => {
-    mockDocs = Array.from({ length: 100 }, (_, i) => ({
-      id: `e${i}`, type: TYPE.EXPENSE, date: day(5), category: 'x', amount: 0.1,
-    }));
-    const text = await render(Dashboard);
-    expect(text).toContain('10.00 ₪');
-    expect(text).not.toContain('9.99');
-    expect(text).not.toContain('10.0000');
-  });
-
-  test('recent transactions show a sign and the formatted amount', async () => {
-    mockDocs = [{ id: 'r1', type: TYPE.EXPENSE, date: day(7), category: 'food', amountAgorot: 1999 }];
-    const text = await render(Dashboard);
-    expect(text).toContain('-19.99 ₪');
-  });
-
-  test('documents with an unusable amount count as zero', async () => {
-    mockDocs = [{ id: 'b1', type: TYPE.EXPENSE, date: day(7), category: 'food', amount: 'abc' }];
-    const text = await render(Dashboard);
-    expect(text).toContain('0.00 ₪');
+  test('a hundred charges of 0.10 add up to exactly 10.00, and an unusable amount counts as zero', async () => {
+    mockDocs = Array.from({ length: 100 }, (_, i) => ({ id: `e${i}`, type: TYPE.EXPENSE, date: day(5), category: 'x', amount: 0.1 }));
+    mockDocs.push({ id: 'bad', type: TYPE.EXPENSE, date: day(7), category: 'x', amount: 'abc' });
+    const text = await render(AnalyticsPage);
+    expect(text).toContain('סה״כ הוצאות10.00 ₪');
     expect(text).not.toContain('NaN');
   });
-});
 
-describe('Analytics money display', () => {
   test('category totals, the grand total and percentages use exact agorot', async () => {
     mockDocs = [
       { id: 'a1', type: TYPE.EXPENSE, date: day(1), category: 'a', amount: 0.1 },

@@ -45,7 +45,8 @@ function Group({ title, charges }) {
         {charges.map(({ name, source, agorot, previousAgorot, yearlyAgorot, months }) => (
           <li key={`${source}|${name}`} className="flex items-center justify-between gap-3 py-2.5">
             <div className="min-w-0">
-              <Bidi className="block truncate font-medium">{name}</Bidi>
+              {/* A flex item keeps its own direction and still starts at the right edge. */}
+              <div className="flex"><Bidi className="truncate font-medium">{name}</Bidi></div>
               <p className="text-xs text-muted-foreground">
                 <Money agorot={yearlyAgorot} fractionDigits={0} /> בשנה · {months} חודשים ברצף
                 {source && ` · ${SOURCE_LABELS[source]}`}

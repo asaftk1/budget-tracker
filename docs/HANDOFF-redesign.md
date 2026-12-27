@@ -14,7 +14,7 @@ section wins). The user approved the direction and the decisions here.
 | 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | done |
 | 3. Add-expense dialog | done, approved |
 | 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | done |
-| 5. Home screen, then **stop and show before/after screenshots** | |
+| 5. Home screen, then **stop and show before/after screenshots** | done, waiting for the user's approval |
 | 6. Navigation and mobile bottom bar | |
 | 7. Import dialog, categories, analytics, login, polish | |
 
@@ -53,8 +53,7 @@ section wins). The user approved the direction and the decisions here.
   lowers the spending of the category and month it appears in and is not income. Calculation only: nothing is
   written. Every screen gets it from `summarizeTransactions` and `isRefund` in `src/lib/summaries.js`. A
   category or month can therefore net to zero or below; `rankCategories` keeps those out of bars and shares.
-- **Max category names** wait for Phase 3, together with merging categories. The timezone issue in
-  `summaries.js` stays as it is.
+- **Max category names** wait for Phase 3, together with merging categories.
 
 ### Fixed bugs
 
@@ -125,6 +124,23 @@ section wins). The user approved the direction and the decisions here.
 - The import dialog moved to `components/ImportDialog.jsx` with its logic unchanged (step 7 redesigns it).
 - `Bidi` wraps names of merchants and categories, so "IKEA ראשון לציון" reads in the right order.
 
+### Home screen
+
+- `lib/monthOverview.js` works out one month: `spent` (net of refunds, can be zero or negative), `income`, `left`
+  (`null` without income, so nothing misleading is shown), `missing`, `average` and the ranked categories.
+  `spendingByMonth` gives the six months of the chart.
+- `lib/statements.js` knows which statements were imported. `missingStatements` lists what a month still lacks: no
+  file for a card that was used in the last six months, or a file exported before its charge date. It goes by the
+  charge date, because the user can edit the date.
+- `MonthSummary` marks the numbers themselves when something is missing: "לפחות" before what was spent, "עד" before
+  what is left, and "חלקי" next to the number. The average covers up to three earlier months that lack nothing,
+  and is only a reference: no "more" or "less".
+- `CategoryBars` links to the list with the category in the router state; the month is shared through
+  `MonthContext`, so the list adds up to the same number.
+- `SpendingByMonth` and the category bars are plain HTML. Recharts is only used by Analytics now.
+- The all-time totals are gone. So is the month bucketing by `Date` in `summaries.js`, and the timezone issue with
+  it: every screen compares "YYYY-MM" strings now.
+
 ### Recurring charges
 
 `src/insights/recurringCharges.js` (`findRecurringCharges`), shown by `components/RecurringCharges.jsx`. The rules,
@@ -154,7 +170,8 @@ each with a test:
   history, partial months included; big one-off charges are mostly the rent; fees go by category name only.
 - Two subscriptions with the same merchant name (Apple, Google) are two charges a month, so neither is found. The
   same goes for two fixed costs entered by hand in one category.
-- A card is known only by its company, so two cards of the same company share one "latest statement".
+- A card is known only by its company, so two cards of the same company share one "latest statement". A month in
+  which a card was not used at all looks the same as a statement that was not imported, so it is marked partial.
 - Refunds imported before March 2026. Those rows have no `source`, so they still count as income. Marking them
   needs a new field and the user's confirmation, for example for incomes whose category also has expenses.
 
