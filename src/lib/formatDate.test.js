@@ -1,4 +1,4 @@
-import { formatDisplayDate } from './formatDate';
+import { formatDisplayDate, formatLongDate } from './formatDate';
 
 describe('formatDisplayDate', () => {
   test('turns YYYY-MM-DD into dd/mm/yyyy', () => {
@@ -18,5 +18,16 @@ describe('formatDisplayDate', () => {
     expect(formatDisplayDate('')).toBe('');
     expect(formatDisplayDate(undefined)).toBe('');
     expect(formatDisplayDate(null)).toBe('');
+  });
+});
+
+describe('formatLongDate', () => {
+  test('spells the date out in Hebrew, so the day and the month cannot be mixed up', () => {
+    expect(formatLongDate('2026-04-03')).toBe('יום שישי, 3 באפריל 2026');
+    expect(formatLongDate('2026-03-04')).toBe('יום רביעי, 4 במרץ 2026');
+  });
+
+  test('an empty or partial date gives an empty string', () => {
+    for (const value of ['', undefined, null, '2026-04', 'abc', '2026-13-45']) expect(formatLongDate(value)).toBe('');
   });
 });

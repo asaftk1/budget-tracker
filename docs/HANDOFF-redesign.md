@@ -12,9 +12,9 @@ section wins). The user approved the direction and the decisions here.
 |---|---|
 | 1. Design tokens and shared components | done |
 | 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | done |
-| 3. Add-expense dialog, then **stop and show before/after screenshots** | done, waiting for the user's approval |
-| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | |
-| 5. Home screen (only after the refund fix is approved) | |
+| 3. Add-expense dialog | done, approved |
+| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | in progress |
+| 5. Home screen, then **stop and show before/after screenshots** | |
 | 6. Navigation and mobile bottom bar | |
 | 7. Import dialog, categories, analytics, login, polish | |
 
@@ -92,8 +92,13 @@ section wins). The user approved the direction and the decisions here.
   (`frequentCategories`: manual entries rank before card charges).
 - The amount is a text field with `inputmode="decimal"`. A number field changes the amount on an arrow key and
   silently drops mistyped characters.
-- `saveTransaction` now returns `{ id, newCategoryId }` (or `false`), and `undoAdd(saved)` removes the
-  transaction and the category that adding it created.
+- `saveTransaction` now returns `{ id, newCategory }` (or `false`), and `undoAdd(saved)` removes the
+  transaction and the category that adding it created, unless another transaction uses that category by now.
+  It checks `getTransactions()` from `DataContext`, because an undo runs seconds after the render it came from.
+- The chosen date is spelled out in Hebrew (`formatLongDate`) next to the date field, which the browser draws in
+  its own language.
+- The rules in the repo accept `description` (covered in `tests/rules`): they check only the owner, the verified
+  email and `amountAgorot`. Nothing has to be deployed for it.
 - Without a connection Firestore holds the write and gives no answer, so after 4 seconds the dialog explains
   that it is waiting.
 - `TransactionRow` names a manual entry by its description. Entries without one still say "ללא שם"; step 4

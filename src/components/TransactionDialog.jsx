@@ -10,7 +10,9 @@ import Money from './Money';
 import useTransactions from '../hooks/useTransactions';
 import { dedupeCategories, findCategory, frequentCategories } from '../lib/categories';
 import { dayKey } from '../lib/filterTransactions';
+import { formatLongDate } from '../lib/formatDate';
 import { amountError, formatMoney, fromAgorot, getAgorot, toAgorot, MAX_AMOUNT_AGOROT } from '../lib/money';
+import { cn } from '../lib/utils';
 import { SAVE_FAILED_MESSAGE, TYPE } from '../constants';
 
 const TYPE_OPTIONS = [TYPE.EXPENSE, TYPE.INCOME].map((type) => ({ value: type, label: type }));
@@ -232,7 +234,11 @@ function TransactionForm({ transaction, onDone }) {
           </div>
 
           <div>
-            <Label htmlFor="transaction-date">תאריך</Label>
+            {/* The browser draws the field in its own language, where 03/04 can be read both ways. */}
+            <div className="flex items-baseline justify-between gap-3">
+              <Label htmlFor="transaction-date">תאריך</Label>
+              <span id="transaction-date-text" className="text-sm text-muted-foreground">{formatLongDate(fields.date)}</span>
+            </div>
             <div className="flex gap-2">
               <ChoiceGroup
                 label="תאריך מהיר"
@@ -241,7 +247,12 @@ function TransactionForm({ transaction, onDone }) {
                 value={fields.date}
                 onChange={(date) => setField('date', date)}
               />
-              <Input {...bind('date')} type="date" className="min-w-0" />
+              <Input
+                {...bind('date')}
+                type="date"
+                className="min-w-0"
+                aria-describedby={cn('transaction-date-text', errors.date && 'transaction-date-error')}
+              />
             </div>
             <FieldError name="date" errors={errors} />
           </div>

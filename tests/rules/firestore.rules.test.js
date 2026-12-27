@@ -133,6 +133,20 @@ describe('merchantCategories document id prefix', () => {
 });
 
 // The importer writes imported transactions with deterministic ids via writeBatch + set().
+describe('transactions description (optional text on manual entries)', () => {
+  const manual = (extra) => ({ ...COLLECTIONS.transactions.data(OWNER), ...extra });
+
+  it('can be created with a description', async () =>
+    assertSucceeds(verified(OWNER).collection('transactions').add(manual({ description: 'dinner with Dana' }))));
+  it('can be given, changed and cleared on an existing document', async () => {
+    const doc = verified(OWNER).collection('transactions').doc('tx1');
+    await assertSucceeds(doc.update({ description: 'dinner' }));
+    await assertSucceeds(doc.update({ description: '' }));
+  });
+  it('does not open the document to another user', async () =>
+    assertFails(verified(OTHER).collection('transactions').doc('tx1').update({ description: 'x' })));
+});
+
 describe('transactions bulk import writes (deterministic ids, batched set)', () => {
   const tx = (uid, extra = {}) => ({ uid, date: '2025-02-28', type: 'expense', amount: 10, amountAgorot: 1000, source: 'max', ...extra });
   const col = (db) => db.collection('transactions');

@@ -10,7 +10,7 @@ jest.mock('../hooks/useTransactions', () => ({ __esModule: true, default: jest.f
 
 const today = dayjs().format('YYYY-MM-DD');
 const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
-const SAVED = { id: 'new', newCategoryId: undefined };
+const SAVED = { id: 'new', newCategory: undefined };
 
 let hook;
 let onOpenChange;
@@ -53,8 +53,8 @@ const submit = async () => {
   return event;
 };
 const errorOf = (name) => {
-  const id = field(name).getAttribute('aria-describedby');
-  return id ? document.getElementById(id)?.textContent : undefined;
+  const ids = (field(name).getAttribute('aria-describedby') || '').split(' ');
+  return document.getElementById(ids.find((id) => id.endsWith('-error')))?.textContent;
 };
 const toast = () => [...document.querySelectorAll('[role=status]')].find((n) => !dialog()?.contains(n));
 
@@ -79,6 +79,15 @@ describe('a new transaction', () => {
     expect(checked()).toEqual([TYPE.EXPENSE, 'היום']);
     expect(field('date').value).toBe(today);
     expect(document.activeElement).toBe(field('amount'));
+  });
+
+  test('the chosen date is spelled out in Hebrew and tied to the date field', async () => {
+    await open();
+    await type('date', '2026-04-03');
+    const text = () => document.getElementById(field('date').getAttribute('aria-describedby').split(' ')[0]).textContent;
+    expect(text()).toBe('יום שישי, 3 באפריל 2026');
+    await click(choice('אתמול'));
+    expect(text()).toContain(String(dayjs(yesterday).date()));
   });
 
   test('an amount and a category are enough; Enter saves and closes', async () => {
