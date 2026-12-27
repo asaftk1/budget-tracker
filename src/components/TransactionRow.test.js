@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import TransactionRow from './TransactionRow';
-import { SOURCE, TYPE } from '../constants';
+import { SOURCE, TYPE, UNCATEGORIZED } from '../constants';
 
 const plain = (s) => s.replace(/[‎‏]/g, '').replace(/ /g, ' ');
 
@@ -78,12 +78,12 @@ describe.each(VARIANTS)('TransactionRow, %s', (variant) => {
     expect(unnamed).not.toContain('ללא שם');
   });
 
-  test('a missing category is said, and choosing one opens the form', async () => {
+  test('a missing category is named as in the filter and the charts, and choosing one opens the form', async () => {
     const onEdit = jest.fn();
     const tx = { ...imported, category: '' };
     const c = await render(variant, tx, { onEdit });
-    expect(text(c)).toContain('ללא קטגוריה');
-    await click([...c.querySelectorAll('button')].find((b) => b.textContent.includes('ללא קטגוריה')));
+    expect(text(c)).toContain(UNCATEGORIZED);
+    await click([...c.querySelectorAll('button')].find((b) => b.textContent.includes(UNCATEGORIZED)));
     expect(onEdit).toHaveBeenCalledWith(tx);
   });
 

@@ -4,7 +4,7 @@ import Bidi from './Bidi';
 import { TransactionAmount } from './Money';
 import { formatDay } from '../lib/formatDate';
 import { isRefund, purchaseDay, transactionName } from '../lib/transactions';
-import { SOURCE_LABELS } from '../constants';
+import { SOURCE_LABELS, UNCATEGORIZED } from '../constants';
 
 // One transaction: a compact row on phones (variant "card", inside a list) or a table row (variant
 // "table"). Both say the same: what it was, the day it was bought, its category, the card and the signed
@@ -23,7 +23,7 @@ export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) 
   const category = tx.category === name ? null : tx.category;
   const missingCategory = (
     <span className="font-medium text-warning">
-      <AlertCircle size={14} className="me-1 inline align-[-2px]" aria-hidden="true" />ללא קטגוריה
+      <AlertCircle size={14} className="me-1 inline align-[-2px]" aria-hidden="true" />{UNCATEGORIZED}
     </span>
   );
 

@@ -119,7 +119,7 @@ section wins). The user approved the direction and the decisions here.
   `DataContext`, so every page and total changes at once, and deletes the document in the `onTimeout` of the
   undo message. Both live above the router, so it survives navigation, and each delete has its own message and
   time. Ctrl+Z presses the newest undo. Closing the tab within the 6 seconds leaves the transaction in place.
-- The missing-category dialog is gone: "ללא קטגוריה" opens the form, which suggests categories, keeps what was
+- The missing-category dialog is gone: "לא מסווג" (`UNCATEGORIZED`) on a row opens the form, which suggests categories, keeps what was
   typed when a save fails, and remembers the choice for the merchant.
 - The import dialog moved to `components/ImportDialog.jsx` with its logic unchanged (step 7 redesigns it).
 - `Bidi` wraps names of merchants and categories, so "IKEA ראשון לציון" reads in the right order.
