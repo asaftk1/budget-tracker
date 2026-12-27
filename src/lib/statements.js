@@ -42,10 +42,11 @@ export function importedStatements(transactions, today) {
 
 // The card statements that a month's numbers still lack: [{ source, open }]. open means a file was
 // imported before the charge date, so more charges can follow; otherwise no file was imported at all.
-export function missingStatements(transactions, month, today) {
+//   statements  what importedStatements returns. It goes over all the transactions, so it is worked out once
+export function missingStatements(statements, month, today) {
   const thisMonth = today.slice(0, 7);
   if (month > thisMonth) return [];
-  return Object.entries(importedStatements(transactions, today)).flatMap(([source, { months, lastClosed }]) => {
+  return Object.entries(statements).flatMap(([source, { months, lastClosed }]) => {
     if (months.includes(month)) return month > (lastClosed ?? '') ? [{ source, open: true }] : [];
     const before = months.filter((other) => other < month).pop();
     const after = months.find((other) => other > month) ?? thisMonth;

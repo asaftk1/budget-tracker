@@ -39,7 +39,7 @@ describe('missingStatements', () => {
   const TODAY = '2026-12-27';
   const isracard = ['2026-10-02', '2026-11-02', '2026-12-02'].map((charged) => row(SOURCE.ISRACARD, charged)); // Sep to Nov
   const max = ['2026-12-10', '2027-01-10'].map((charged) => row(SOURCE.MAX, charged)); // Nov, and an open December
-  const missing = (list, month) => missingStatements(list, month, TODAY);
+  const missing = (list, month) => missingStatements(importedStatements(list, TODAY), month, TODAY);
 
   test('this month: one card was not imported yet, and the file of the other is from before its charge date', () => {
     expect(missing([...isracard, ...max], '2026-12')).toEqual([

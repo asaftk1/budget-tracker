@@ -190,6 +190,24 @@ describe('search and filters', () => {
     expect(document.getElementById('search-from-text').textContent).toContain('11 ב');
   });
 
+  test('a long search result is drawn in parts, so typing stays quick; the totals are about all of it, and a month is whole', async () => {
+    hook.transactions = Array.from({ length: 103 }, (_, i) => ({ id: `n${i}`, type: TYPE.EXPENSE, date: today, category: 'food', description: `item ${i}`, amountAgorot: 100 }));
+    await renderPage();
+    const shown = () => document.querySelectorAll('tbody tr').length;
+    expect(shown()).toBe(103);
+    await setInput(document.getElementById('search-text'), 'item');
+    expect(shown()).toBe(100);
+    expect(document.body.textContent).toContain('103 פעולות');
+    const more = () => [...document.querySelectorAll('button.text-primary')].find((b) => b.textContent.includes('הצגת עוד'));
+    expect(more().textContent).toContain('(3)');
+    await click(more());
+    expect(shown()).toBe(103);
+    expect(more()).toBeUndefined();
+    // Another search starts from the beginning.
+    await setInput(document.getElementById('search-text'), 'item ');
+    expect(shown()).toBe(100);
+  });
+
   test('no results says so, and clearing returns to the month', async () => {
     await renderPage();
     await setInput(document.getElementById('search-text'), 'zzz');

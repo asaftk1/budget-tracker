@@ -13,6 +13,7 @@ import { useData } from '../contexts/DataContext';
 import usePageTitle from '../hooks/usePageTitle';
 import { inPeriod, monthlyTotals, periodRange } from '../lib/analytics';
 import { categoryColors } from '../lib/categoryColors';
+import { importedStatements } from '../lib/statements';
 import { summarizeTransactions } from '../lib/summaries';
 import { cn } from '../lib/utils';
 
@@ -35,7 +36,8 @@ export default function AnalyticsPage() {
 
   const shown = useMemo(() => inPeriod(transactions, { from, to }), [transactions, from, to]);
   const { expensesByCategory, totalIncome, totalExpense } = useMemo(() => summarizeTransactions(shown), [shown]);
-  const months = useMemo(() => monthlyTotals(shown, transactions, today), [shown, transactions, today]);
+  const statements = useMemo(() => importedStatements(transactions, today), [transactions, today]);
+  const months = useMemo(() => monthlyTotals(shown, statements, { from, to }, today), [shown, statements, from, to, today]);
   const colors = useMemo(() => categoryColors(transactions), [transactions]);
   const left = totalIncome - totalExpense;
 

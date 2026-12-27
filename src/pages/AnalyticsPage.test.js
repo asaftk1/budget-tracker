@@ -73,6 +73,15 @@ test('months are compared only when there is more than one', async () => {
   expect(text()).not.toContain('הכנסות והוצאות לפי חודש');
 });
 
+test('totals that lack a card statement say so, also when the whole month is missing', async () => {
+  expect(text()).not.toContain('הסכומים חלקיים');
+  // Nothing at all is known about November and December.
+  const october = { ...tx(TYPE.EXPENSE, '2026-10-31', 'food', 50), source: 'max', chargeDate: '2026-11-10' };
+  useData.mockReturnValue({ transactions: [october], loading: false, error: null });
+  await act(async () => { root.render(<AnalyticsPage />); });
+  expect(text()).toContain('הסכומים חלקיים');
+});
+
 test('another range starts from the one that was shown, with labelled dates', async () => {
   await choose('3 חודשים');
   await choose('טווח אחר');

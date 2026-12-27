@@ -121,7 +121,8 @@ section wins). The user approved the direction and the decisions here.
   `purchaseDay` (`originalDate`, else `date`), `sortByPurchaseDay`, `isRefund`, `transactionName` (merchant, else
   description, else category). `lib/months.js` handles months as "YYYY-MM" strings.
 - The month view is oldest purchase first, like a statement. Text or a date range searches every month, newest
-  first; the range goes by the purchase date. A category only narrows the chosen month.
+  first; the range goes by the purchase date. A category only narrows the chosen month. Search results are drawn
+  100 at a time, because the first letter can match thousands; the totals above them are about all of them.
 - `MonthContext` holds the chosen month for the list and the home screen. `MonthStepper` is its control.
 - `TransactionRow` is a one-button row up to `lg` (pressing it opens the form) and a table row from there. Between
   `md` and `lg` the sidebar leaves no room for a table: the names had no width at all. The card column starts at `xl`.
@@ -219,6 +220,8 @@ each with a test:
   category that enters the biggest six takes the colour that became free. Every pair of the six and the grey was checked
   for colour-blind readers. There is no green or red among them, because those mean income and overspending.
 - `MonthlyTotals` writes the name and the amount of every bar, so nothing needs hovering. The ring has no animation.
+  A month without any transaction is listed when its card statement is missing, and then the totals say they are
+  partial.
 
 ### Login
 

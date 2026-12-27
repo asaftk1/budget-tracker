@@ -1,5 +1,5 @@
 import { addMonths } from './months';
-import { missingStatements } from './statements';
+import { importedStatements, missingStatements } from './statements';
 import { rankCategories, summarizeTransactions } from './summaries';
 import { monthOf } from './transactions';
 
@@ -16,10 +16,11 @@ const spentIn = (transactions, month) => summarizeTransactions(inMonth(transacti
 //   categories  see rankCategories
 export function monthOverview(transactions, month, today) {
   const { totalIncome, totalExpense, expensesByCategory } = summarizeTransactions(inMonth(transactions, month));
+  const statements = importedStatements(transactions, today);
 
   const complete = [1, 2, 3]
     .map((back) => addMonths(month, -back))
-    .filter((other) => missingStatements(transactions, other, today).length === 0)
+    .filter((other) => missingStatements(statements, other, today).length === 0)
     .map((other) => spentIn(transactions, other))
     .filter((spent) => spent > 0);
 
@@ -27,7 +28,7 @@ export function monthOverview(transactions, month, today) {
     spent: totalExpense,
     income: totalIncome,
     left: totalIncome > 0 ? totalIncome - totalExpense : null,
-    missing: missingStatements(transactions, month, today),
+    missing: missingStatements(statements, month, today),
     average: complete.length > 0
       ? { agorot: Math.round(complete.reduce((sum, spent) => sum + spent, 0) / complete.length), months: complete.length }
       : null,
@@ -42,9 +43,10 @@ const MONTHS_SHOWN = 6;
 export function spendingByMonth(transactions, chosen, today) {
   const thisMonth = today.slice(0, 7);
   const last = chosen > addMonths(thisMonth, -MONTHS_SHOWN) ? thisMonth : chosen;
+  const statements = importedStatements(transactions, today);
   return Array.from({ length: MONTHS_SHOWN }, (_, i) => addMonths(last, i - MONTHS_SHOWN + 1)).map((month) => ({
     month,
     spent: spentIn(transactions, month),
-    partial: missingStatements(transactions, month, today).length > 0,
+    partial: missingStatements(statements, month, today).length > 0,
   }));
 }

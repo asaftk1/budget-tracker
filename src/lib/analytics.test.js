@@ -1,5 +1,6 @@
 import { inPeriod, monthlyTotals, periodRange } from './analytics';
 import { addMonths } from './months';
+import { importedStatements } from './statements';
 import { SOURCE, TYPE } from '../constants';
 
 const TODAY = '2026-12-27';
@@ -33,10 +34,13 @@ describe('inPeriod', () => {
 describe('monthlyTotals', () => {
   const tx = (type, date, shekels, extra) => ({ type, date, category: 'x', amountAgorot: shekels * 100, ...extra });
   const onCard = (month, shekels, type = TYPE.EXPENSE) => tx(type, `${month}-28`, shekels, { source: SOURCE.MAX, chargeDate: `${addMonths(month, 1)}-10` });
+  const EVERYTHING = { from: '', to: '' };
+  // The way the page does it: the totals of a period, judged by the statements of all the transactions.
+  const totals = (all, period = EVERYTHING) => monthlyTotals(inPeriod(all, period), importedStatements(all, TODAY), period, TODAY);
 
   test('income and spending of every month that has transactions, newest first', () => {
     const list = [tx(TYPE.EXPENSE, '2026-09-02', 10), tx(TYPE.INCOME, '2026-09-03', 50), tx(TYPE.EXPENSE, '2026-11-30', 7)];
-    expect(monthlyTotals(list, list, TODAY)).toEqual([
+    expect(totals(list)).toEqual([
       { month: '2026-11', income: 0, spent: 700, partial: false },
       { month: '2026-09', income: 5000, spent: 1000, partial: false },
     ]);
@@ -44,16 +48,26 @@ describe('monthlyTotals', () => {
 
   test('refunds lower the spending; a month that lacks a statement is partial, judged by all the transactions', () => {
     const all = [onCard('2026-11', 100), onCard('2026-11', 30, TYPE.INCOME), tx(TYPE.EXPENSE, '2026-12-05', 5)];
-    expect(monthlyTotals(all, all, TODAY)).toEqual([
+    expect(totals(all)).toEqual([
       { month: '2026-12', income: 0, spent: 500, partial: true },
       { month: '2026-11', income: 0, spent: 7000, partial: false },
     ]);
     // Only December is in the period: that a statement is missing is known from November.
-    expect(monthlyTotals([all[2]], all, TODAY)).toEqual([{ month: '2026-12', income: 0, spent: 500, partial: true }]);
+    expect(totals(all, { from: '2026-12-01', to: '2026-12-31' })).toEqual([{ month: '2026-12', income: 0, spent: 500, partial: true }]);
+  });
+
+  test('a month in which nothing is known because its statement is missing is there too, and says so', () => {
+    const all = [onCard('2026-10', 100)];
+    const months = (period) => totals(all, period).map(({ month, partial }) => `${month} ${partial}`);
+    expect(months()).toEqual(['2026-12 true', '2026-11 true', '2026-10 false']);
+    expect(months({ from: '2026-10-01', to: '2026-11-30' })).toEqual(['2026-11 true', '2026-10 false']);
+    // The charges of a statement are dated on the last day of the month, so half a month does not lack them.
+    expect(months({ from: '2026-10-01', to: '2026-11-15' })).toEqual(['2026-10 false']);
+    expect(months({ from: '2026-11-15', to: '' })).toEqual(['2026-12 true', '2026-11 true']);
   });
 
   test('nothing in, nothing out', () => {
-    expect(monthlyTotals([], [], TODAY)).toEqual([]);
-    expect(monthlyTotals([{ type: TYPE.EXPENSE, date: 'x', amountAgorot: 5 }], [], TODAY)).toEqual([]);
+    expect(totals([])).toEqual([]);
+    expect(totals([{ type: TYPE.EXPENSE, date: 'x', amountAgorot: 5 }])).toEqual([]);
   });
 });

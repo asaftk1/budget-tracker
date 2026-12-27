@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { CalendarRange, CalendarX, Plus, Search, SearchX, Upload } from 'lucide-react';
 import { Button } from '../components/ui/button';
@@ -21,6 +21,10 @@ import { EMPTY_FILTERS, filterTransactions, hasActiveFilter } from '../lib/filte
 import { currentMonth, formatMonth } from '../lib/months';
 import { summarizeTransactions } from '../lib/summaries';
 import { monthOf, sortByPurchaseDay } from '../lib/transactions';
+
+// How many results of a search are drawn at a time: its first letter can match thousands of transactions, and
+// drawing them all would freeze the screen while typing. A month is always shown whole.
+const ROWS_AT_A_TIME = 100;
 
 export default function TransactionsPage() {
   usePageTitle('פעולות');
@@ -49,6 +53,10 @@ export default function TransactionsPage() {
     if (category && !findCategory(names, category)) names.unshift(category);
     return { rows: shown, categories: names, totals: summarizeTransactions(shown) };
   }, [transactions, filters, month, allMonths]);
+
+  const [limit, setLimit] = useState(ROWS_AT_A_TIME);
+  useEffect(() => setLimit(ROWS_AT_A_TIME), [filters]);
+  const drawn = allMonths ? rows.slice(0, limit) : rows;
 
   const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
   const clearFilters = () => {
@@ -155,7 +163,7 @@ export default function TransactionsPage() {
             <>
               {/* Next to the sidebar a table only has room for the names from lg up, and for the card from xl. */}
               <ul className="divide-y lg:hidden">
-                {rows.map((tx) => <TransactionRow key={tx.id} tx={tx} variant="card" year={year} onEdit={edit} />)}
+                {drawn.map((tx) => <TransactionRow key={tx.id} tx={tx} variant="card" year={year} onEdit={edit} />)}
               </ul>
               <table className="hidden w-full table-fixed border-collapse text-sm lg:table">
                 <thead>
@@ -169,11 +177,18 @@ export default function TransactionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((tx) => (
+                  {drawn.map((tx) => (
                     <TransactionRow key={tx.id} tx={tx} variant="table" year={year} onEdit={edit} onDelete={deleteTransaction} />
                   ))}
                 </tbody>
               </table>
+              {rows.length > drawn.length && (
+                <div className="border-t p-3 text-center">
+                  <Button variant="ghost" className="text-primary" onClick={() => setLimit(limit + ROWS_AT_A_TIME)}>
+                    הצגת עוד ({rows.length - drawn.length})
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </Card>

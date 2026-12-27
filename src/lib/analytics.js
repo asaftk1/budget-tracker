@@ -1,5 +1,4 @@
-import dayjs from 'dayjs';
-import { addMonths } from './months';
+import { addMonths, lastDayOf } from './months';
 import { missingStatements } from './statements';
 import { summarizeTransactions } from './summaries';
 import { dayKey, monthOf } from './transactions';
@@ -12,7 +11,7 @@ export function periodRange(period, today) {
   if (period === 'all') return { from: '', to: '' };
   const thisMonth = today.slice(0, 7);
   const first = period === 'year' ? `${thisMonth.slice(0, 4)}-01` : addMonths(thisMonth, -MONTHS_BACK[period]);
-  return { from: `${first}-01`, to: dayjs(today).endOf('month').format('YYYY-MM-DD') };
+  return { from: `${first}-01`, to: lastDayOf(thisMonth) };
 }
 
 // The transactions that count in a period, both ends included.
@@ -24,9 +23,11 @@ export function inPeriod(transactions, { from, to }) {
   });
 }
 
-// Income and spending by month, newest first: [{ month, income, spent, partial }].
-//   all  every transaction, to tell which months still lack a card statement (partial)
-export function monthlyTotals(transactions, all, today) {
+// Income and spending by month, newest first: [{ month, income, spent, partial }]. Besides the months that have
+// transactions these are the ones without any that lack a card statement: what was spent in them is not known.
+//   transactions  the ones that count in the period { from, to }
+//   statements    what importedStatements returns for all of them, to tell which months are partial
+export function monthlyTotals(transactions, statements, { from, to }, today) {
   const byMonth = new Map();
   for (const tx of transactions) {
     const month = monthOf(tx);
@@ -34,8 +35,18 @@ export function monthlyTotals(transactions, all, today) {
     if (!byMonth.has(month)) byMonth.set(month, []);
     byMonth.get(month).push(tx);
   }
-  return [...byMonth.keys()].sort().reverse().map((month) => {
+
+  const isPartial = (month) => missingStatements(statements, month, today).length > 0;
+  const months = new Set(byMonth.keys());
+  const [firstStatement] = Object.values(statements).map((card) => card.months[0]).sort();
+  for (let month = firstStatement; month && month <= today.slice(0, 7); month = addMonths(month, 1)) {
+    // The charges of a statement are dated on the last day of its month.
+    const inPeriodToo = (!from || lastDayOf(month) >= from) && (!to || lastDayOf(month) <= to);
+    if (inPeriodToo && isPartial(month)) months.add(month);
+  }
+
+  return [...months].sort().reverse().map((month) => {
     const { totalIncome, totalExpense } = summarizeTransactions(byMonth.get(month));
-    return { month, income: totalIncome, spent: totalExpense, partial: missingStatements(all, month, today).length > 0 };
+    return { month, income: totalIncome, spent: totalExpense, partial: isPartial(month) };
   });
 }

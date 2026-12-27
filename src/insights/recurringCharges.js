@@ -57,11 +57,10 @@ function isFixedCost({ merchant = '', category = '' }) {
 // Every payment of a purchase in installments carries the date of the purchase. So it is one when the
 // same date is on several statements, or when the date is long before the statement (only the last
 // payments were imported). Nothing else that the importer saves tells installments apart.
-function isInstallment(tx, sameMerchant) {
-  const bought = purchaseDay(tx);
+//   sameDay  the charges of this merchant that were bought on the same day, this one included
+function isInstallment(tx, sameDay) {
   const month = statementMonth(tx);
-  return bought.slice(0, 7) < addMonths(month, -1)
-    || sameMerchant.some((other) => purchaseDay(other) === bought && statementMonth(other) !== month);
+  return purchaseDay(tx).slice(0, 7) < addMonths(month, -1) || sameDay.some((other) => statementMonth(other) !== month);
 }
 
 function groupBy(items, keyOf) {
@@ -114,7 +113,8 @@ export function findRecurringCharges(transactions, today = dayjs().format('YYYY-
   for (const sameMerchant of groupBy(onCards, (tx) => `${tx.source}|${normalizeMerchantName(tx.merchant)}`).values()) {
     const { months, lastClosed, inUse } = statements[sameMerchant[0].source];
     if (!inUse) continue;
-    const charges = sameMerchant.filter((tx) => !isInstallment(tx, sameMerchant));
+    const byDay = groupBy(sameMerchant, purchaseDay);
+    const charges = sameMerchant.filter((tx) => !isInstallment(tx, byDay.get(purchaseDay(tx))));
     const row = latestRow(
       charges,
       statementMonth,
