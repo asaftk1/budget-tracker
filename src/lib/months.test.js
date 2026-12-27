@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { addMonths, currentMonth, formatMonth, monthOptions } from './months';
+import { addMonths, currentMonth, formatMonth, monthOptions, monthsBetween } from './months';
 
 describe('months', () => {
   test('this month as YYYY-MM', () => {
@@ -10,6 +10,11 @@ describe('months', () => {
     expect(addMonths('2026-12', 1)).toBe('2027-01');
     expect(addMonths('2026-01', -1)).toBe('2025-12');
     expect(addMonths('2026-05', -3)).toBe('2026-02');
+  });
+
+  test('counts the months between two', () => {
+    expect(monthsBetween('2026-11', '2026-12')).toBe(1);
+    expect(monthsBetween('2025-11', '2026-02')).toBe(3);
   });
 
   test('is written in Hebrew whatever the browser language', () => {

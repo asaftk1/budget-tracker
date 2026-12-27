@@ -1,4 +1,6 @@
 // src/insights/useSuggestions.js
+// Not shown anywhere for now. Recurring charges moved to recurringCharges.js; the kinds left here (spikes,
+// big one-off charges, fees) need their own rework first, see docs/HANDOFF-redesign.md.
 import { useMemo } from "react";
 import dayjs from "dayjs";
 import { getAgorot, fromAgorot, formatMoney } from "../lib/money";
@@ -20,76 +22,12 @@ function normalize(str = "") {
   return String(str).trim().toLowerCase();
 }
 
-// A charge counts as recurring only if it shows up in this many different months...
-const SUBSCRIPTION_MIN_MONTHS = 3;
-// ...with monthly totals within 10% of the typical (median) month, but never tighter than 5 ILS,
-// so small subscriptions that change price slightly still count.
-const SIMILAR_AMOUNT_RATIO = 0.1;
-const SIMILAR_AMOUNT_MIN_AGOROT = 5 * 100;
-
-const median = (sortedNumbers) => {
-  const mid = Math.floor(sortedNumbers.length / 2);
-  return sortedNumbers.length % 2 ? sortedNumbers[mid] : (sortedNumbers[mid - 1] + sortedNumbers[mid]) / 2;
-};
-
-// Find merchants billed in a similar amount in several different months.
-// Transactions are grouped by merchant; those without a merchant (manual entries) fall back to
-// their category. Returns [{ label, avgAgorot, months }] for each recurring charge.
-export function findRecurringCharges(expenses) {
-  const groups = new Map(); // key -> { label, monthTotals: { "YYYY-MM": agorot } }
-
-  for (const t of expenses) {
-    const month = byMonth(t.date);
-    if (month === "unknown") continue;
-
-    const key = normalize(t.merchant) || normalize(t.category);
-    if (!key) continue;
-
-    if (!groups.has(key)) {
-      groups.set(key, { label: String(t.merchant || t.category).trim(), monthTotals: {} });
-    }
-    const totals = groups.get(key).monthTotals;
-    totals[month] = (totals[month] || 0) + getAgorot(t);
-  }
-
-  const result = [];
-  for (const { label, monthTotals } of groups.values()) {
-    const amounts = Object.values(monthTotals).filter((v) => v > 0);
-    if (amounts.length < SUBSCRIPTION_MIN_MONTHS) continue;
-
-    const typical = median([...amounts].sort((x, y) => x - y));
-    const tolerance = Math.max(typical * SIMILAR_AMOUNT_RATIO, SIMILAR_AMOUNT_MIN_AGOROT);
-    const similar = amounts.filter((v) => Math.abs(v - typical) <= tolerance);
-    if (similar.length < SUBSCRIPTION_MIN_MONTHS) continue;
-
-    result.push({
-      label,
-      avgAgorot: similar.reduce((sum, v) => sum + v, 0) / similar.length,
-      months: similar.length,
-    });
-  }
-  return result;
-}
-
 // Pure computation behind the hook, exported for tests.
 export function buildSuggestions(transactions = []) {
     if (!transactions.length) return [];
 
     // רק הוצאות
     const expenses = transactions.filter(t => t.type === TYPE.EXPENSE);
-
-    // 1) Recurring charges (subscriptions): the same merchant billed a similar amount in
-    //    at least SUBSCRIPTION_MIN_MONTHS different months.
-    const recurring = findRecurringCharges(expenses).map(({ label, avgAgorot }) => {
-      const avg = fromAgorot(avgAgorot);
-      return {
-        kind: "subscription",
-        score: Math.min(100, Math.round(avg)), // rough ranking by monthly size
-        title: `נראה שיש חיוב קבוע ב"${label}"`,
-        detail: `ממוצע חודשי ~ ${wholeShekels(avgAgorot)}. שווה לבדוק אם אפשר לבטל/להוזיל.`,
-        meta: { merchant: label, avgMonthly: avg }
-      };
-    });
 
     // 2) עליה חריגה בקטגוריה חודשית (MoM)
     const byCatMonth = {};
@@ -157,7 +95,7 @@ export function buildSuggestions(transactions = []) {
       }));
 
     // מאחדים ומדרגים
-    const suggestions = [...recurring, ...mom, ...bigOnes, ...flags]
+    const suggestions = [...mom, ...bigOnes, ...flags]
       .sort((a,b)=>b.score - a.score)
       .slice(0, 10);
 

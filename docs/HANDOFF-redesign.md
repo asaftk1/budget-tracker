@@ -47,8 +47,8 @@ section wins). The user approved the direction and the decisions here.
   charge. The user approved the new field; search already read it.
 - **`originalDate`** (the purchase date) is shown and sorted by, with the year when it differs from the
   displayed month's year, and falls back to `date`.
-- **Savings suggestions** are off the home screen until their logic is fixed; propose the fix first. The
-  `Suggestions` component is kept, unused, for when they come back.
+- **Savings suggestions** (approved with changes, done for recurring charges): see "Recurring charges" below.
+  Rent and utility bills are fixed costs and are shown apart from subscriptions that could be cancelled.
 - **Refunds** (approved, done): a credit on a card statement (`type` income and a `source`) is a refund. It
   lowers the spending of the category and month it appears in and is not income. Calculation only: nothing is
   written. Every screen gets it from `summarizeTransactions` and `isRefund` in `src/lib/summaries.js`. A
@@ -125,8 +125,36 @@ section wins). The user approved the direction and the decisions here.
 - The import dialog moved to `components/ImportDialog.jsx` with its logic unchanged (step 7 redesigns it).
 - `Bidi` wraps names of merchants and categories, so "IKEA ראשון לציון" reads in the right order.
 
+### Recurring charges
+
+`src/insights/recurringCharges.js` (`findRecurringCharges`), shown by `components/RecurringCharges.jsx`. The rules,
+each with a test:
+
+- One charge a month at a merchant, on three statements of the same card in a row. A statement that was never
+  imported is skipped, not counted as a gap.
+- **Similar amount:** up to 5% or 2 ILS from the charge before it is the same price. One bigger step of up to
+  30% is a price change: it does not hide the subscription, and the old price is shown.
+- **Regular day:** about a month after the last one, up to 6 days off. Without this a fuel station visited once
+  a month looked like a subscription.
+- **Installments** are left out: every payment carries the date of the purchase, so the same `originalDate` on
+  several statements, or one from two or more months before the statement, is an installment. The importer saves
+  no other sign of installments, and there is no real statement file in the repo to check this against. Rows
+  imported before March 2026 have no `originalDate`, so installments among them cannot be recognised.
+- **Still active:** it has to be on the latest statement of its card that was already charged. A statement that
+  is missing or still open (its charge date has not passed) does not count against it.
+- Manual entries go by category and calendar month, on any day.
+- Fixed costs: the built-in categories "חשבונות" (utilities) and "ביטוח", and rent, mortgage and loans by name.
+
+`useSuggestions.js` still has the other kinds (spikes, big one-off charges, fees). Nothing shows them.
+
 ### For the Phase 3 proposals (do not build yet)
 
+- Bills that come every two months (water, electricity) are not found as recurring.
+- The other suggestion kinds need a rework before they come back. Spikes compare every pair of months in the
+  history, partial months included; big one-off charges are mostly the rent; fees go by category name only.
+- Two subscriptions with the same merchant name (Apple, Google) are two charges a month, so neither is found. The
+  same goes for two fixed costs entered by hand in one category.
+- A card is known only by its company, so two cards of the same company share one "latest statement".
 - Refunds imported before March 2026. Those rows have no `source`, so they still count as income. Marking them
   needs a new field and the user's confirmation, for example for incomes whose category also has expenses.
 
