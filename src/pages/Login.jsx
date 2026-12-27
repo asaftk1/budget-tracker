@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import usePageTitle from "../hooks/usePageTitle";
 import { authErrorMessage } from "../lib/authErrors";
 import { Wallet } from "lucide-react";
 
@@ -16,6 +17,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [needsVerification, setNeedsVerification] = useState(false);
+  usePageTitle(mode === "login" ? "התחברות" : "הרשמה");
 
   useEffect(() => {
     if (user && user.emailVerified) navigate("/dashboard");

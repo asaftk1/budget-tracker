@@ -220,6 +220,11 @@ describe('search and filters', () => {
   });
 });
 
+test('the browser tab names the page', async () => {
+  await renderPage();
+  expect(document.title).toBe('פעולות · מעקב תקציב');
+});
+
 describe('loading, error and empty states', () => {
   const render = async (data) => {
     Object.assign(hook, data);

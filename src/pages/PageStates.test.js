@@ -81,6 +81,15 @@ describe.each(PAGES)('%s states', (name, Page, key, rows, emptyText) => {
   });
 });
 
+test.each([
+  ['מסך בית', Dashboard],
+  ['ניתוח נתונים', AnalyticsPage],
+  ['קטגוריות', CategoriesPage],
+])('the browser tab says %s', async (title, Page) => {
+  await render(Page, {});
+  expect(document.title).toBe(`${title} · מעקב תקציב`);
+});
+
 describe('Categories keeps the add field in every state', () => {
   test.each([[{ loading: true }], [{ error: 'x' }], [{}]])('%j', async (data) => {
     await render(CategoriesPage, data);

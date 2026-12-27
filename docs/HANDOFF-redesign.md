@@ -15,7 +15,7 @@ section wins). The user approved the direction and the decisions here.
 | 3. Add-expense dialog | done, approved |
 | 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | done, approved |
 | 5. Home screen | done, approved |
-| 6. Navigation and mobile bottom bar | |
+| 6. Navigation and mobile bottom bar | done |
 | 7. Import dialog, categories, analytics, login, polish | |
 
 ### Rules for this phase
@@ -123,6 +123,20 @@ section wins). The user approved the direction and the decisions here.
   typed when a save fails, and remembers the choice for the merchant.
 - The import dialog moved to `components/ImportDialog.jsx` with its logic unchanged (step 7 redesigns it).
 - `Bidi` wraps names of merchants and categories, so "IKEA ראשון לציון" reads in the right order.
+
+### Navigation
+
+- Phones (below `md`) have a bottom bar: home, transactions, the add button, analytics, and "עוד", a sheet with the
+  categories page and the account. From `md` up there is the sidebar. Both are in `layouts/MainLayout.jsx`. The
+  brand row on phones is no longer sticky.
+- The spacing token `bar` is the height of the bar and `above-bar` is what has to stay clear of it: the end of
+  `<main>`, the undo messages, and `scroll-padding-bottom` in `index.css`, so that what gets the focus with the Tab
+  key is not behind the bar. Dialogs are on `z-50`, the bar on `z-40`.
+- `hooks/usePageChange.js`: a new page opens at its top with the focus on `<main>`. Back and forward return to where
+  the page was left. The positions are kept by history entry, because the browser restores them while the page being
+  left is still on the screen, and lost the place when that one was shorter. A reload forgets them.
+- `hooks/usePageTitle.js` names the tab ("פעולות · מעקב תקציב"). Every page calls it.
+- "דילוג לתוכן" is the first stop of the Tab key.
 
 ### Home screen
 

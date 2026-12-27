@@ -26,6 +26,8 @@ module.exports = {
         card: "var(--space-card)", // 16px, 24px from sm
         section: "var(--space-section)", // 24px, 32px from sm
         touch: "2.75rem", // 44px: the smallest touch target on phones
+        bar: "4rem", // the bottom bar on phones
+        "above-bar": "5rem", // what has to stay clear of it: the bar and a gap
       },
       colors: {
         // Names the ui/ components and tests already rely on (shadcn-style).

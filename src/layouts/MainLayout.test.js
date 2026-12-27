@@ -3,24 +3,35 @@ import { createRoot } from 'react-dom/client';
 import MainLayout from './MainLayout';
 import useTransactions from '../hooks/useTransactions';
 
+const mockNavigate = jest.fn();
+const mockSignOut = jest.fn();
+let mockLocation;
 // Virtual: the installed Jest cannot resolve react-router-dom v7 (it only ships an exports map).
 jest.mock('react-router-dom', () => ({
-  useNavigate: () => jest.fn(),
-  NavLink: ({ to, children, onClick }) => <a href={to} onClick={onClick}>{children}</a>,
+  useNavigate: () => mockNavigate,
+  useLocation: () => mockLocation,
+  useNavigationType: () => 'POP',
+  // A click on a real link would make jsdom complain that it cannot navigate.
+  NavLink: ({ to, children, onClick }) => <a href={to} onClick={(event) => { event.preventDefault(); onClick?.(event); }}>{children}</a>,
 }), { virtual: true });
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { email: 'a@b.co' }, signOutUser: jest.fn() }) }));
+jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { email: 'a@b.co' }, signOutUser: mockSignOut }) }));
 jest.mock('../hooks/useTransactions', () => ({ __esModule: true, default: jest.fn() }));
 
 let root;
+const render = (pathname) => act(async () => {
+  mockLocation = { pathname, key: pathname };
+  root.render(<MainLayout><input id="field" /><p>page</p></MainLayout>);
+});
 
 beforeEach(async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   document.body.innerHTML = '';
+  window.scrollTo = jest.fn();
   useTransactions.mockReturnValue({ transactions: [], categories: [] });
   const container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => { root.render(<MainLayout><input id="field" /><p>page</p></MainLayout>); });
+  await render('/dashboard');
 });
 // The keyboard listener is on the document, so a tree left mounted would answer in the next test too.
 afterEach(() => act(async () => { root.unmount(); }));
@@ -32,7 +43,7 @@ const press = (init, target = document.body) => act(async () => {
 });
 
 describe('adding an expense from any page', () => {
-  test('the sidebar and the mobile top bar both have a button that opens the dialog', async () => {
+  test('the sidebar and the bottom bar on phones both have a button that opens the dialog', async () => {
     const buttons = [...document.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') || b.textContent).includes('הוספת הוצאה'));
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
@@ -59,4 +70,43 @@ describe('adding an expense from any page', () => {
     await press({}, document.getElementById('other'));
     expect(dialogs()).toBe(0);
   });
+});
+
+describe('the bottom bar on phones', () => {
+  const bar = () => document.querySelector('[data-bottom-bar]');
+  const names = (parent, selector = 'a, button') => [...parent.querySelectorAll(selector)].map((el) => el.getAttribute('aria-label') || el.textContent);
+  const more = () => [...bar().querySelectorAll('button')].find((b) => b.textContent === 'עוד');
+  const sheet = () => document.querySelector('[role=dialog]');
+
+  test('has the everyday pages, adding an expense in the middle, and the rest behind "more"', () => {
+    expect(names(bar())).toEqual(['בית', 'פעולות', 'הוספת הוצאה', 'ניתוח', 'עוד']);
+  });
+
+  test('"more" opens a sheet with the other pages and the account; choosing a page closes it', async () => {
+    await click(more());
+    expect(names(sheet(), 'a')).toEqual(['קטגוריות']);
+    expect(sheet().textContent).toContain('a@b.co');
+    await click(sheet().querySelector('a'));
+    expect(sheet()).toBeNull();
+  });
+
+  test('signing out from the sheet goes to the login page', async () => {
+    await click(more());
+    await click([...sheet().querySelectorAll('button')].find((b) => b.textContent.includes('התנתקות')));
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/login');
+  });
+
+  test('"more" is the current item on a page that is only found behind it', async () => {
+    expect(more().getAttribute('aria-current')).toBeNull();
+    await render('/categories');
+    expect(more().getAttribute('aria-current')).toBe('true');
+  });
+});
+
+test('the first stop of the Tab key skips the navigation and goes to the content', async () => {
+  const skip = document.querySelector('a, button');
+  expect(skip.textContent).toBe('דילוג לתוכן');
+  await click(skip);
+  expect(document.activeElement).toBe(document.querySelector('main'));
 });

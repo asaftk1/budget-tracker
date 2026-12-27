@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isTyping } from '../../lib/utils';
 
-// Short confirmations at the bottom of the screen ("saved · undo"). The provider sits above the
+// Short confirmations at the bottom of the screen, above the bottom bar on phones ("saved · undo"). The provider sits above the
 // router, so a message survives navigation. Several messages stack, each with its own time.
 const TOAST_MS = 6000;
 
@@ -52,7 +52,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={showToast}>
       {children}
       {/* Always rendered: screen readers only announce changes inside a region they already know. */}
-      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-40 flex flex-col items-center gap-2">
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-above-bar z-40 flex flex-col items-center gap-2 md:bottom-4">
         {toasts.map((toast) => (
           <div key={toast.id} className="pointer-events-auto flex min-h-touch max-w-full items-center gap-4 rounded-control bg-foreground px-4 text-sm text-white shadow-lg">
             <span className="min-w-0 py-2">{toast.message}</span>

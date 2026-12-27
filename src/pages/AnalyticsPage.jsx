@@ -1,6 +1,7 @@
 // src/pages/AnalyticsPage.jsx
 import { useState, useMemo } from 'react';
 import { useData } from '../contexts/DataContext';
+import usePageTitle from '../hooks/usePageTitle';
 import PageState, { StateMessage } from '../components/PageState';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card';
 import { BarChart3, PieChart as PieChartIcon } from 'lucide-react';
@@ -12,6 +13,7 @@ import { fromAgorot } from '../lib/money';
 import { summarizeTransactions } from '../lib/summaries';
 
 export default function AnalyticsPage() {
+  usePageTitle('ניתוח נתונים');
   const { transactions, loading, error } = useData();
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');

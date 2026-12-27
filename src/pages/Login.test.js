@@ -76,6 +76,13 @@ describe('Login form', () => {
     expect(auth.signInWithEmail).not.toHaveBeenCalled();
   });
 
+  test('the browser tab says whether this is signing in or signing up', async () => {
+    await renderLogin();
+    expect(document.title).toBe('התחברות · מעקב תקציב');
+    await click(byText('הירשם'));
+    expect(document.title).toBe('הרשמה · מעקב תקציב');
+  });
+
   test('switching to sign-up changes what Enter does and the autofill hint', async () => {
     await renderLogin();
     const password = () => document.body.querySelector('input[type=password]');

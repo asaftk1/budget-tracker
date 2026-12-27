@@ -14,6 +14,7 @@ import PageState, { StateMessage } from '../components/PageState';
 import TransactionDialog from '../components/TransactionDialog';
 import TransactionRow from '../components/TransactionRow';
 import { useMonth } from '../contexts/MonthContext';
+import usePageTitle from '../hooks/usePageTitle';
 import useTransactions from '../hooks/useTransactions';
 import { categoriesIn, findCategory } from '../lib/categories';
 import { EMPTY_FILTERS, filterTransactions, hasActiveFilter } from '../lib/filterTransactions';
@@ -22,6 +23,7 @@ import { summarizeTransactions } from '../lib/summaries';
 import { monthOf, sortByPurchaseDay } from '../lib/transactions';
 
 export default function TransactionsPage() {
+  usePageTitle('פעולות');
   const { transactions, loading, error, deleteTransaction } = useTransactions();
   const { month } = useMonth();
   // The home screen links here with a category to look at.

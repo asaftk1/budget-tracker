@@ -15,6 +15,7 @@ import TransactionDialog from '../components/TransactionDialog';
 import TransactionRow from '../components/TransactionRow';
 import { useData } from '../contexts/DataContext';
 import { useMonth } from '../contexts/MonthContext';
+import usePageTitle from '../hooks/usePageTitle';
 import { findRecurringCharges } from '../insights/recurringCharges';
 import { formatMonth } from '../lib/months';
 import { monthOverview, spendingByMonth } from '../lib/monthOverview';
@@ -26,6 +27,7 @@ const RECENT = 6;
 // The home screen: one month at a glance. How much was spent and is left, on what, and what was bought
 // last; then the months before it and what is charged every month.
 export default function Dashboard() {
+  usePageTitle('מסך בית');
   const { transactions, loading, error } = useData();
   const { month, setMonth } = useMonth();
   const today = dayjs().format('YYYY-MM-DD');

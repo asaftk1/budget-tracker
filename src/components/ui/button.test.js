@@ -58,6 +58,11 @@ describe('Button', () => {
     expect(sm.hasAttribute('size')).toBe(false);
   });
 
+  test('icon buttons are square; the large one stays a 48px touch target on every screen', async () => {
+    expect((await render(<Button size="icon">+</Button>)).className).toContain('size-touch sm:size-10');
+    expect((await render(<Button size="iconLg">+</Button>)).className).toContain('size-12');
+  });
+
   test('has a visible keyboard focus ring and a disabled state', async () => {
     const b = await render(<Button disabled>go</Button>);
     expect(b.className).toContain('focus-visible:ring-2');

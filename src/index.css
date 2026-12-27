@@ -55,6 +55,17 @@
     }
   }
 
+  /* What gets the focus with the Tab key scrolls into view above the bottom bar, not behind it. */
+  html {
+    scroll-padding-bottom: theme("spacing.above-bar");
+  }
+
+  @screen md {
+    html {
+      scroll-padding-bottom: 0;
+    }
+  }
+
   body {
     @apply bg-canvas font-sans text-foreground antialiased;
   }

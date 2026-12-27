@@ -10,10 +10,12 @@ import { getDocs } from 'firebase/firestore';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { cleanCategoryName, hasCategory } from '../lib/categories';
 import { useData } from '../contexts/DataContext';
+import usePageTitle from '../hooks/usePageTitle';
 import PageState from '../components/PageState';
 
 
 export default function CategoriesPage() {
+  usePageTitle('קטגוריות');
   // Live list from the shared provider (documents with their ids).
   const { categoryDocs: categories, loading, error: loadError } = useData();
   const [newCategory, setNewCategory] = useState('');

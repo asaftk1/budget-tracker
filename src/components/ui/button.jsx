@@ -27,6 +27,7 @@ const SIZES = {
   md: "h-touch px-4 text-sm sm:h-10",
   lg: "h-12 px-6 text-base",
   icon: "size-touch sm:size-10", // icon only: give it an aria-label
+  iconLg: "size-12",
 };
 
 export const Button = React.forwardRef(({ className, variant = "default", size = "md", ...props }, ref) => {
