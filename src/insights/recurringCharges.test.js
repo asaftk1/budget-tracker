@@ -140,6 +140,12 @@ describe('still active or cancelled', () => {
     expect(names(monthly('Disney', ['2026-07', '2026-08', '2026-09', '2026-10'], 39.9), everyStatement(ISRACARD, ['2026-07', ...AUG_TO_NOV]))).toEqual([]);
   });
 
+  test('it goes away with its card: after three full months without any charge the card is not in use', () => {
+    const until = (months) => names(monthly('Netflix', months, 54.9), everyStatement(ISRACARD, months));
+    expect(until(['2026-07', '2026-08', '2026-09'])).toEqual(['Netflix']);
+    expect(until(['2026-06', '2026-07', '2026-08'])).toEqual([]);
+  });
+
   test('a newer statement of another card does not matter', () => {
     const isracardToOctober = ['2026-07', '2026-08', '2026-09', '2026-10'];
     expect(names(monthly('Netflix', isracardToOctober, 54.9), everyStatement(ISRACARD, isracardToOctober), everyStatement(MAX))).toEqual(['Netflix']);

@@ -56,6 +56,11 @@ describe('the average', () => {
     expect(overview(list).average).toEqual({ agorot: 20000, months: 2 });
   });
 
+  test('a card that is not used any more leaves no month out', () => {
+    const list = [onCard('2026-08', 50), spend('2026-09', 100), spend('2026-10', 200), spend('2026-11', 600)];
+    expect(overview(list)).toMatchObject({ missing: [], average: { agorot: 30000, months: 3 } });
+  });
+
   test('there is none for the first month', () => {
     expect(overview([spend('2026-12', 1)]).average).toBeNull();
   });

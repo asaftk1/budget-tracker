@@ -1,4 +1,4 @@
-import { addMonths } from './months';
+import { addMonths, monthsBetween } from './months';
 import { dayKey, monthOf } from './transactions';
 
 // What can be known about the card statements that were imported, from the transactions themselves.
@@ -11,10 +11,18 @@ export function statementMonth(tx) {
   return charged ? addMonths(charged.slice(0, 7), -1) : monthOf(tx);
 }
 
-// { [source]: { months, lastClosed } }
+// A card without a charge for this many full months in a row was not used in them. A shorter break is taken
+// for files that were not imported.
+const IDLE_MONTHS = 3;
+
+// after is the next statement, or this month, which is not over and so does not count as one without charges.
+const wasIdle = (before, after) => monthsBetween(before, after) > IDLE_MONTHS;
+
+// { [source]: { months, lastClosed, inUse } }
 //   months      the months that have a statement, oldest first
 //   lastClosed  the latest one whose charge date has passed, or null. A statement exported before that is
 //               still open: more charges can follow, so something missing from it means nothing yet.
+//   inUse       false once the card had no charge for IDLE_MONTHS, until it is used again
 export function importedStatements(transactions, today) {
   const statements = {};
   for (const tx of transactions) {
@@ -25,20 +33,22 @@ export function importedStatements(transactions, today) {
     const closed = (dayKey(tx.chargeDate) ?? '') <= today;
     if (closed && month > (card.lastClosed ?? '')) card.lastClosed = month;
   }
-  for (const card of Object.values(statements)) card.months = [...card.months].sort();
+  for (const card of Object.values(statements)) {
+    card.months = [...card.months].sort();
+    card.inUse = !wasIdle(card.months[card.months.length - 1], today.slice(0, 7));
+  }
   return statements;
 }
-
-// A card without any statement for this long is taken to be out of use, not missing one.
-const MONTHS_IN_USE = 6;
 
 // The card statements that a month's numbers still lack: [{ source, open }]. open means a file was
 // imported before the charge date, so more charges can follow; otherwise no file was imported at all.
 export function missingStatements(transactions, month, today) {
-  if (month > today.slice(0, 7)) return [];
+  const thisMonth = today.slice(0, 7);
+  if (month > thisMonth) return [];
   return Object.entries(importedStatements(transactions, today)).flatMap(([source, { months, lastClosed }]) => {
     if (months.includes(month)) return month > (lastClosed ?? '') ? [{ source, open: true }] : [];
     const before = months.filter((other) => other < month).pop();
-    return before && before >= addMonths(month, -MONTHS_IN_USE) ? [{ source, open: false }] : [];
+    const after = months.find((other) => other > month) ?? thisMonth;
+    return before && !wasIdle(before, after) ? [{ source, open: false }] : [];
   });
 }

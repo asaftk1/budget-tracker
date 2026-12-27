@@ -13,8 +13,8 @@ section wins). The user approved the direction and the decisions here.
 | 1. Design tokens and shared components | done |
 | 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | done |
 | 3. Add-expense dialog | done, approved |
-| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | done |
-| 5. Home screen, then **stop and show before/after screenshots** | done, waiting for the user's approval |
+| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | done, approved |
+| 5. Home screen | done, approved |
 | 6. Navigation and mobile bottom bar | |
 | 7. Import dialog, categories, analytics, login, polish | |
 
@@ -130,8 +130,11 @@ section wins). The user approved the direction and the decisions here.
   (`null` without income, so nothing misleading is shown), `missing`, `average` and the ranked categories.
   `spendingByMonth` gives the six months of the chart.
 - `lib/statements.js` knows which statements were imported. `missingStatements` lists what a month still lacks: no
-  file for a card that was used in the last six months, or a file exported before its charge date. It goes by the
-  charge date, because the user can edit the date.
+  file for a card that is in use, or a file exported before its charge date. It goes by the charge date, because
+  the user can edit the date.
+- **A card that is not used any more** (the user's rule): three full months in a row without a charge mean the
+  card was not used in them, so they are not missing anything. The current month is not over and does not count.
+  A shorter break is taken for files that were not imported. From its next charge the card is expected again.
 - `MonthSummary` marks the numbers themselves when something is missing: "לפחות" before what was spent, "עד" before
   what is left, and "חלקי" next to the number. The average covers up to three earlier months that lack nothing,
   and is only a reference: no "more" or "less".
@@ -157,7 +160,8 @@ each with a test:
   no other sign of installments, and there is no real statement file in the repo to check this against. Rows
   imported before March 2026 have no `originalDate`, so installments among them cannot be recognised.
 - **Still active:** it has to be on the latest statement of its card that was already charged. A statement that
-  is missing or still open (its charge date has not passed) does not count against it.
+  is missing or still open (its charge date has not passed) does not count against it. It goes away with a
+  card that is not used any more, by the same three-month rule.
 - Manual entries go by category and calendar month, on any day.
 - Fixed costs: the built-in categories "חשבונות" (utilities) and "ביטוח", and rent, mortgage and loans by name.
 
@@ -170,8 +174,9 @@ each with a test:
   history, partial months included; big one-off charges are mostly the rent; fees go by category name only.
 - Two subscriptions with the same merchant name (Apple, Google) are two charges a month, so neither is found. The
   same goes for two fixed costs entered by hand in one category.
-- A card is known only by its company, so two cards of the same company share one "latest statement". A month in
-  which a card was not used at all looks the same as a statement that was not imported, so it is marked partial.
+- A card is known only by its company, so two cards of the same company share one "latest statement". One or two
+  months in which a card was not used look the same as statements that were not imported, so they are marked
+  partial. The other way round, three months of statements that were not imported look like an unused card.
 - Refunds imported before March 2026. Those rows have no `source`, so they still count as income. Marking them
   needs a new field and the user's confirmation, for example for incomes whose category also has expenses.
 

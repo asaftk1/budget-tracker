@@ -13,7 +13,8 @@ import { TYPE } from '../constants';
 //   - on about the same day of the month (see isRegular),
 //   - on at least MIN_MONTHS card statements in a row,
 //   - and still there on the latest statement of that card that was already charged. A statement that was
-//     not imported yet, or is still open, does not count against it.
+//     not imported yet, or is still open, does not count against it. It goes away with a card that is not
+//     used any more.
 // Purchases in installments look the same but are left out (see isInstallment). Manual entries go by
 // their category and by calendar months, on any day; the current month may still be missing.
 // Known gap: a bill that comes every second month is not found.
@@ -111,7 +112,8 @@ export function findRecurringCharges(transactions, today = dayjs().format('YYYY-
   const statements = importedStatements(transactions, today);
   const onCards = expenses.filter((tx) => tx.source && normalizeMerchantName(tx.merchant));
   for (const sameMerchant of groupBy(onCards, (tx) => `${tx.source}|${normalizeMerchantName(tx.merchant)}`).values()) {
-    const { months, lastClosed } = statements[sameMerchant[0].source];
+    const { months, lastClosed, inUse } = statements[sameMerchant[0].source];
+    if (!inUse) continue;
     const charges = sameMerchant.filter((tx) => !isInstallment(tx, sameMerchant));
     const row = latestRow(
       charges,
