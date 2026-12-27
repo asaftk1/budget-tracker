@@ -12,6 +12,7 @@ jest.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: jest.fn(),
   createUserWithEmailAndPassword: jest.fn(),
   sendEmailVerification: jest.fn(),
+  sendPasswordResetEmail: jest.fn(),
   signOut: jest.fn(),
   setPersistence: jest.fn(() => Promise.resolve()),
   browserLocalPersistence: {},
@@ -94,6 +95,28 @@ describe('AuthContext user snapshot', () => {
     authMod.signInWithEmailAndPassword.mockResolvedValue({ user: firebaseUser });
     await act(async () => { await ctx.signInWithEmail('a@b.co', 'pw'); });
     expect(state()).toBe('verified=true');
+  });
+
+  describe('password reset', () => {
+    const reset = () => ctx.sendPasswordReset('a@b.co');
+
+    test('asks Firebase to send the link, in Hebrew like the app', async () => {
+      const auth = { currentUser: null };
+      authMod.getAuth.mockReturnValue(auth);
+      authMod.sendPasswordResetEmail.mockResolvedValue();
+      await renderProvider();
+      await reset();
+      expect(authMod.sendPasswordResetEmail).toHaveBeenCalledWith(auth, 'a@b.co');
+      expect(auth.languageCode).toBe('he');
+    });
+
+    test('does not tell whether the address has an account, but does tell about other failures', async () => {
+      await renderProvider();
+      authMod.sendPasswordResetEmail.mockRejectedValue({ code: 'auth/user-not-found' });
+      await expect(reset()).resolves.toBeUndefined();
+      authMod.sendPasswordResetEmail.mockRejectedValue({ code: 'auth/too-many-requests' });
+      await expect(reset()).rejects.toMatchObject({ code: 'auth/too-many-requests' });
+    });
   });
 
   test('an unverified sign-in still throws auth/email-not-verified', async () => {

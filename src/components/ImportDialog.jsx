@@ -1,26 +1,34 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getAuth } from 'firebase/auth';
-import { ArrowRight, CreditCard, Upload } from 'lucide-react';
+import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import Bidi from './Bidi';
 import { Button } from './ui/button';
+import { ChoiceGroup } from './ui/choice';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { useToast } from './ui/toast';
+import { useData } from '../contexts/DataContext';
 import { loadMerchantCategoryMap, commitTransactions } from '../hooks/useTransactions';
-import { parseIsracardSheet, parseMaxSheet } from '../lib/statementParsers';
-import { buildTransactionId } from '../lib/transactionId';
+import { checkImportFile, readAsBinary, IMPORT_FILE_ERRORS } from '../lib/importFile';
 import { buildImportReport } from '../lib/importReport';
-import { checkImportFile, IMPORT_FILE_ERRORS } from '../lib/importFile';
-import { devLog } from '../lib/devLog';
-import { SOURCE } from '../constants';
+import { readStatement } from '../lib/importStatement';
+import { monthOf } from '../lib/transactions';
+import { cn } from '../lib/utils';
+import { SOURCE, SOURCE_LABELS } from '../constants';
 
-// Import a credit-card statement: choose the card, choose the file, see what happened. It starts over
-// every time it is opened.
+const CARDS = [SOURCE.MAX, SOURCE.ISRACARD].map((value) => ({ value, label: SOURCE_LABELS[value] }));
+
+// Without a connection Firestore holds the write until there is one, and gives no answer meanwhile.
+const SLOW_MS = 8000;
+const SLOW_MESSAGE = 'עדיין אין תשובה מהשרת. הפעולות יישמרו כשהחיבור יחזור, כל עוד הדף נשאר פתוח.';
+
+// Import a credit-card statement: choose the card and the file, see what happened. It starts over every
+// time it is opened.
 export default function ImportDialog({ open, onOpenChange }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>ייבוא קובץ לפי סוג כרטיס</DialogTitle>
-        </DialogHeader>
+        <DialogHeader><DialogTitle>ייבוא קובץ אשראי</DialogTitle></DialogHeader>
         <ImportForm onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -28,200 +36,145 @@ export default function ImportDialog({ open, onOpenChange }) {
 }
 
 function ImportForm({ onDone }) {
-  const [cardType, setCardType] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
-  // Hebrew message for a rejected or unreadable file ('' when none).
-  const [importError, setImportError] = useState('');
-  // Outcome of the import: { tone, lines } or null.
-  const [importResult, setImportResult] = useState(null);
+  const { getTransactions } = useData();
+  const showToast = useToast();
+  const formRef = useRef(null);
+  const [card, setCard] = useState('');
+  const [file, setFile] = useState(null);
+  const [error, setError] = useState('');
+  const [progress, setProgress] = useState(''); // what the import is doing now, empty when it is not running
+  const [result, setResult] = useState(null); // see buildImportReport
+  const busy = Boolean(progress);
+  const failed = result?.tone === 'partial' || result?.tone === 'error';
 
-  // Maps parser warning codes to console messages.
-  const warnImport = (code, detail) => {
-    switch (code) {
-      case 'isracard-missing-header':
-        console.warn('לא נמצא חודש חיוב בכותרת של ישראכרט');
-        break;
-      case 'isracard-invalid-header':
-        console.warn('כותרת חודש/שנה לא תקינה בישראכרט:', detail);
-        break;
-      case 'isracard-no-posting-date':
-        console.warn('לא הצלחנו לחשב תאריך שיוך לישראכרט:', detail);
-        break;
-      case 'max-no-posting-date':
-        console.warn('⚠️ לא הצלחנו לחשב תאריך שיוך ל-MAX:', detail);
-        break;
-      case 'invalid-amount':
-        console.warn('Skipped a row with an invalid amount:', detail);
-        break;
-      default:
-        break;
-    }
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setTimeout(() => setProgress(SLOW_MESSAGE), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [busy]);
+
+  const chooseCard = (value) => {
+    setCard(value);
+    setError('');
   };
 
-  const handleFileSelection = async (e) => {
-    const input = e.target;
-    const file = input.files?.[0];
-    setImportError('');
-    if (!file) return;
-
-    // Reject by size and type before the file is read or parsed.
-    const problem = await checkImportFile(file);
-    if (problem) {
-      setSelectedFile(null);
-      setImportError(IMPORT_FILE_ERRORS[problem]);
-      input.value = '';
-      return;
-    }
-    setSelectedFile(file);
-    devLog('Selected file:', file.name);
+  const chooseFile = async (event) => {
+    const input = event.target;
+    const chosen = input.files?.[0];
+    if (!chosen) return; // the file window was closed without a choice
+    const problem = await checkImportFile(chosen);
+    setFile(problem ? null : chosen);
+    setError(problem ? IMPORT_FILE_ERRORS[problem] : '');
+    input.value = ''; // the same file can be chosen again, after it was fixed
   };
 
-  const handleProcessImport = () => {
-    devLog('📥 ייבוא התחיל...');
-    if (!selectedFile) return;
+  // Resolves to { problem }, a Hebrew message when nothing was written, or to { report }.
+  const importFile = async () => {
+    const user = getAuth().currentUser;
+    if (!user) return { problem: 'צריך להתחבר שוב כדי לייבא.' };
 
-    const reader = new FileReader();
-
-    reader.onload = async (evt) => {
-      const auth = getAuth();
-      const user = auth.currentUser;
-      if (!user) {
-        console.error('❌ אין משתמש מחובר');
-        return;
-      }
-
-      const data = evt.target.result;
-      // A corrupt or unsupported file must not fail silently: report it in the dialog.
-      const failRead = (err) => {
-        console.error('Failed to read the import file', err);
-        setSelectedFile(null);
-        setImportError(IMPORT_FILE_ERRORS.unreadable);
-      };
-
-      let workbook;
-      try {
-        workbook = XLSX.read(data, { type: 'binary' });
-      } catch (err) {
-        failRead(err);
-        return;
-      }
-
-      let total = 0;
-      // Counts for the result message. Only the parser's own 'invalid-amount' warning means a skipped row.
-      let invalidAmount = 0;
-      let emptySheets = 0;
-      const failedChunks = { count: 0, rows: 0 };
-      const onWarn = (code, detail) => {
+    let statement;
+    let invalidAmount = 0;
+    try {
+      const workbook = XLSX.read(await readAsBinary(file), { type: 'binary' });
+      const options = { uid: user.uid, merchantCategoryMap: await loadMerchantCategoryMap(user.uid) };
+      const onWarn = (code) => {
+        console.warn('Import:', code);
         if (code === 'invalid-amount') invalidAmount += 1;
-        warnImport(code, detail);
       };
-      // Transactions to write, collected across all sheets: { id, data }.
-      const pending = [];
-      const merchantCategoryMap = await loadMerchantCategoryMap(user.uid);
+      statement = readStatement(workbook, { ...options, source: card, onWarn });
 
-      try {
-        for (const sheetName of workbook.SheetNames) {
-          const worksheet = workbook.Sheets[sheetName];
-          const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-          if (json.length < 2) {
-            emptySheets += 1;
-            continue;
-          }
-
-          let parsed = [];
-          if (cardType === SOURCE.ISRACARD) {
-            parsed = parseIsracardSheet(json, { merchantCategoryMap, onWarn });
-          } else if (cardType === SOURCE.MAX) {
-            parsed = parseMaxSheet(json, { merchantCategoryMap, onWarn });
-          }
-
-          for (const { rowIndex, transaction } of parsed) {
-            const docData = { ...transaction, uid: user.uid };
-            pending.push({
-              id: buildTransactionId({
-                uid: user.uid,
-                source: docData.source,
-                date: docData.date,
-                merchant: docData.merchant,
-                amount: docData.amount,
-                rowKey: `${sheetName}#${rowIndex}`,
-              }),
-              data: docData,
-            });
-          }
-        }
-      } catch (err) {
-        failRead(err);
-        return;
+      if (statement.pending.length === 0 && invalidAmount === 0) {
+        const other = CARDS.find(({ value }) => value !== card);
+        const isOther = readStatement(workbook, { ...options, source: other.value }).pending.length > 0;
+        return {
+          problem: isOther
+            ? `בחרת ${SOURCE_LABELS[card]}, אבל הקובץ נראה כמו דף של ${other.label}. אפשר להחליף את הכרטיס למעלה ולייבא.`
+            : `לא מצאנו בקובץ פעולות של ${SOURCE_LABELS[card]}. כדאי לוודא שזה דף הפירוט שהורדת מאתר חברת האשראי.`,
+        };
       }
+    } catch (e) {
+      console.error('Failed to read the import file', e);
+      return { problem: IMPORT_FILE_ERRORS.unreadable };
+    }
 
-      // Deterministic ids: re-importing the same file overwrites the same documents.
-      // Every document carries uid === the signed-in user, as firestore.rules requires.
-      total = await commitTransactions(pending, ({ rows }) => {
-        failedChunks.count += 1;
-        failedChunks.rows += rows;
-      });
-
-      devLog(`✔️ הסתיים ייבוא: נוספו ${total} פעולות`);
-      setSelectedFile(null);
-      setCardType('');
-      // The dialog stays open to show what happened.
-      setImportResult(buildImportReport({
-        imported: total,
-        attempted: pending.length,
-        failedRows: failedChunks.rows,
-        failedChunks: failedChunks.count,
-        invalidAmount,
-        emptySheets,
-      }));
-    };
-
-    reader.onerror = () => {
-      console.error('Failed to read the import file', reader.error);
-      setSelectedFile(null);
-      setImportError(IMPORT_FILE_ERRORS.unreadable);
-    };
-
-    reader.readAsBinaryString(selectedFile);
+    const { pending, emptySheets } = statement;
+    setProgress(`שומר ${pending.length === 1 ? 'פעולה אחת' : `${pending.length} פעולות`}…`);
+    const saved = new Set(getTransactions().map(({ id }) => id));
+    const existing = pending.filter(({ id }) => saved.has(id)).length;
+    const months = [...new Set(pending.map(({ data }) => monthOf(data)))].sort();
+    const imported = await commitTransactions(pending);
+    return { report: buildImportReport({ imported, attempted: pending.length, existing, months, invalidAmount, emptySheets }) };
   };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError('');
+    setProgress('קורא את הקובץ…');
+    const { problem, report } = await importFile();
+    setProgress('');
+    // The dialog may have been closed before the import was over. Then only say what happened.
+    if (!formRef.current) showToast({ message: problem ?? report.lines[0] });
+    else if (problem) setError(problem);
+    else setResult(report);
+  };
+
+  const lines = result?.lines.map((line) => <p key={line}>{line}</p>);
 
   return (
-    <>
-      {importResult ? (
-        <div className="mt-4 flex flex-col gap-4">
-          <div role={importResult.tone === 'success' || importResult.tone === 'info' ? 'status' : 'alert'}
-            className={importResult.tone === 'success' || importResult.tone === 'info' ? 'text-foreground' : 'text-danger'}>
-            {importResult.lines.map((line) => <p key={line} className="mb-1">{line}</p>)}
-          </div>
-          <Button onClick={onDone}>סגור</Button>
-        </div>
-      ) : !cardType ? (
-        <div className="mt-4 flex flex-col gap-3">
-          <Button variant="outline" size="lg" onClick={() => setCardType(SOURCE.MAX)} className="justify-start">
-            <CreditCard size={20} aria-hidden="true" />Max
-          </Button>
-          <Button variant="outline" size="lg" onClick={() => setCardType(SOURCE.ISRACARD)} className="justify-start">
-            <CreditCard size={20} aria-hidden="true" />ישראכרט
-          </Button>
-        </div>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3">
-          <p id="import-file-label" className="font-medium text-foreground">בחר קובץ מסוג XLSX</p>
-          <input
-            type="file"
-            accept=".xlsx"
-            aria-labelledby="import-file-label"
-            onChange={handleFileSelection}
-            className="block w-full rounded-control border border-input bg-background p-2 text-sm file:me-3 file:rounded-control file:border-0 file:bg-primary-soft file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary"
-          />
-          {importError && <p role="alert" className="text-sm text-danger">{importError}</p>}
-          <Button onClick={handleProcessImport}><Upload size={18} aria-hidden="true" />ייבוא</Button>
-          <Button variant="outline" onClick={() => { setCardType(''); setSelectedFile(null); setImportError(''); }}>
-            <ArrowRight size={18} aria-hidden="true" />חזור
-          </Button>
-        </div>
+    <form ref={formRef} onSubmit={handleSubmit} className="mt-4 space-y-4">
+      {!result && (
+        <fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
+          <ChoiceGroup label="כרטיס" variant="segments" options={CARDS} value={card} onChange={chooseCard} />
+          <FileField file={file} onChange={chooseFile} />
+        </fieldset>
       )}
-    </>
+
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {failed && <div role="alert" className="space-y-1 text-danger">{lines}</div>}
+      {/* Always there: screen readers only announce changes inside a region they already know. */}
+      <div role="status">
+        {busy && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 size={18} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />{progress}
+          </p>
+        )}
+        {result && !failed && <div className="space-y-1">{lines}</div>}
+      </div>
+
+      <div className="flex gap-3">
+        {!result && (
+          <Button type="submit" className="flex-1" disabled={!card || !file || busy}>
+            <Upload size={18} aria-hidden="true" />{busy ? 'מייבא…' : 'ייבוא'}
+          </Button>
+        )}
+        {failed && <Button type="button" className="flex-1" onClick={() => setResult(null)}>ניסיון נוסף</Button>}
+        {result && <Button type="button" variant={failed ? 'outline' : 'default'} className="flex-1" autoFocus={!failed} onClick={onDone}>סגור</Button>}
+      </div>
+    </form>
+  );
+}
+
+// The real file field lies over the box, unseen, so a click, the keyboard and dropping a file on it all work.
+function FileField({ file, onChange }) {
+  return (
+    <label className="relative block">
+      <input type="file" accept=".xlsx" onChange={onChange} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
+      <span
+        className={cn(
+          'flex min-h-16 items-center gap-3 rounded-control border px-3 py-2 text-sm transition-colors',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2',
+          file ? 'border-primary bg-primary-soft' : 'border-dashed border-input bg-background peer-hover:bg-muted'
+        )}
+      >
+        <FileSpreadsheet size={24} className={cn('shrink-0', file ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          {file
+            ? <span className="flex"><Bidi className="truncate font-medium">{file.name}</Bidi></span>
+            : <span className="block font-medium text-primary">בחירת קובץ</span>}
+          <span className="block text-xs text-muted-foreground">{file ? 'לחיצה מחליפה את הקובץ' : 'קובץ ‎.xlsx‎ שהורדת מאתר חברת האשראי'}</span>
+        </span>
+      </span>
+    </label>
   );
 }

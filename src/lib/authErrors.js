@@ -1,6 +1,7 @@
 // Maps Firebase Auth error codes to the Hebrew messages shown on the login page.
 // Returns null for a closed popup: the user cancelled on purpose, so nothing should be shown.
-export function authErrorMessage(err) {
+//   fallback  the message for a code that is not listed here
+export function authErrorMessage(err, fallback = 'ההתחברות נכשלה. נסה/י שוב.') {
   switch (err?.code) {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
@@ -11,8 +12,11 @@ export function authErrorMessage(err) {
     case 'auth/invalid-login-credentials':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-    case 'auth/invalid-email':
       return 'אימייל או סיסמה שגויים.';
+    case 'auth/invalid-email':
+      return 'כתובת האימייל לא תקינה.';
+    case 'auth/user-disabled':
+      return 'החשבון הזה הושבת.';
     case 'auth/too-many-requests':
       return 'יותר מדי ניסיונות. נסה/י שוב בעוד כמה דקות.';
     case 'auth/email-not-verified':
@@ -24,6 +28,6 @@ export function authErrorMessage(err) {
     case 'auth/network-request-failed':
       return 'אין חיבור לרשת. בדוק/י את החיבור ונסה/י שוב.';
     default:
-      return 'ההתחברות נכשלה. נסה/י שוב.';
+      return fallback;
   }
 }

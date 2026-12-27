@@ -1,6 +1,6 @@
 # 💰 Budget Tracker
 
-A personal finance tracker for managing expenses and income with **credit card import**, **visual analytics**, and **smart saving suggestions**.  
+A personal finance tracker for managing expenses and income with **credit card import**, **visual analytics**, and a list of **recurring charges**.  
 Built with **React + Firebase**.
 
 ---
@@ -8,11 +8,10 @@ Built with **React + Firebase**.
 ## ✨ Features
 - 📂 **Credit Card Import (Isracard / Max)** – automatically converts Excel statements into monthly transactions.
 - ➕ **Manual Transactions** – add custom expenses or income.
-- 📊 **Charts & Reports**:
-  - Bar chart: income vs. expenses (last 6 months).
-  - Pie chart: expense breakdown by category.
-- 💡 **Smart Saving Suggestions (local AI)** – automatic cost-saving recommendations.
-- 🔎 **Search & Filter** by date and category.
+- 🏠 **One month at a glance** – what was spent, on what, and how much is left. It says so when a card statement is missing.
+- 📊 **Analytics** for any period: spending by category, and income against spending by month.
+- 🔁 **Recurring Charges** – subscriptions that could be cancelled, apart from fixed costs such as rent.
+- 🔎 **Search & Filter** by text, date and category.
 - 🔐 **User Authentication** via Firebase Auth.
 
 ---
@@ -44,14 +43,15 @@ Built with **React + Firebase**.
 npm install
 npm start          # dev server on http://localhost:3000
 npm run build      # production build into ./build
-npm test           # test runner (no tests yet)
+npm test           # unit and component tests
+npm run test:rules # Firestore rules tests, in the emulator
 ```
 
 Firebase web config lives in `src/firebase.js`. Replace it with your own project's values and
 update `.firebaserc`. Deploy with `firebase deploy --only hosting` after `npm run build`.
 
 > The app queries Firestore directly from the browser, so **Firestore security rules must
-> restrict every document to its owner** (`uid == request.auth.uid`). The rules are not yet in this repo.
+> restrict every document to its owner** (`uid == request.auth.uid`). They are in `firestore.rules`.
 
 ## 🗂️ Data model (Firestore)
 
@@ -65,7 +65,8 @@ update `.firebaserc`. Deploy with `firebase deploy --only hosting` after `npm ru
 
 Transactions → "ייבוא קובץ אשראי", choose **Max** or **Isracard**, then upload the `.xlsx` statement
 exported from the card's website. Column positions are hard-coded for the current export formats.
-Re-importing the same file overwrites the same documents (deterministic IDs). Rows with a zero or out-of-range amount are skipped.
+Re-importing the same file overwrites the same documents (deterministic IDs), including amounts and dates that were
+edited in the app. A newer file of the same statement in which rows moved saves those rows again. Rows with a zero or out-of-range amount are skipped.
 Only `.xlsx` files up to 10 MB are accepted; the extension and the zip signature are checked before anything is parsed.
 
 ### Why `xlsx` is installed from cdn.sheetjs.com

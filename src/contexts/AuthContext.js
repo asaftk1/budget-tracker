@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signOut as fbSignOut,
   setPersistence,
   browserLocalPersistence,
@@ -44,6 +45,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    auth.languageCode = "he"; // of the emails Firebase sends and the pages they lead to
     // persist auth across refreshes
     setPersistence(auth, browserLocalPersistence).catch(() => {});
     return onAuthStateChanged(auth, async (u) => {
@@ -93,6 +95,16 @@ export function AuthProvider({ children }) {
     return true;
   };
 
+  // Sends a link to choose a new password. An address without an account is not reported: nobody should
+  // be able to find out who has one by asking.
+  const sendPasswordReset = async (email) => {
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (e) {
+      if (e.code !== "auth/user-not-found") throw e;
+    }
+  };
+
   const signOutUser = () => fbSignOut(auth);
 
   const value = {
@@ -100,6 +112,7 @@ export function AuthProvider({ children }) {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    sendPasswordReset,
     resendVerification,
     signOutUser,
   };

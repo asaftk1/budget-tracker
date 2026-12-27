@@ -60,7 +60,7 @@ describe('messages', () => {
     const values = Object.values(IMPORT_FILE_ERRORS);
     expect(new Set(values).size).toBe(3);
     values.forEach((m) => expect(m).toMatch(/[֐-׿]/));
-    expect(IMPORT_FILE_ERRORS['wrong-type']).toContain('XLSX');
+    expect(IMPORT_FILE_ERRORS['wrong-type']).toContain('xlsx');
     expect(IMPORT_FILE_ERRORS['wrong-type']).not.toMatch(/xls[^x]/i);
   });
 });

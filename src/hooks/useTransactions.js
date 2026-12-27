@@ -71,9 +71,8 @@ export const saveMerchantCategory = async (uid, merchant, category, mapRef) => {
 };
 
 // Write imported transactions in batches. pending: [{ id, data }]. Returns how many were written.
-// A failed batch is logged and skipped; the rest are still attempted. The optional onChunkError
-// receives { rows, error } for each failed batch so the caller can report it.
-export const commitTransactions = async (pending, onChunkError) => {
+// A failed batch is logged and skipped; the rest are still attempted.
+export const commitTransactions = async (pending) => {
   let total = 0;
   for (const group of chunk(pending, MAX_BATCH_SIZE)) {
     const batch = writeBatch(db);
@@ -83,7 +82,6 @@ export const commitTransactions = async (pending, onChunkError) => {
       total += group.length;
     } catch (error) {
       console.error('Firestore batch write failed:', error);
-      if (onChunkError) onChunkError({ rows: group.length, error });
     }
   }
   return total;

@@ -9,17 +9,19 @@ describe('authErrorMessage', () => {
   });
 
   test.each([
-    'auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email',
+    'auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found',
   ])('%s is reported as wrong credentials', (code) => {
     expect(msg(code)).toBe('אימייל או סיסמה שגויים.');
   });
 
-  test('too many requests, unverified email and blocked popup each have their own message', () => {
-    const messages = new Set([
-      msg('auth/too-many-requests'), msg('auth/email-not-verified'), msg('auth/popup-blocked'),
-      msg('auth/some-new-code'),
-    ]);
-    expect(messages.size).toBe(4);
+  test('what can be told apart has its own message', () => {
+    const codes = ['invalid-credential', 'invalid-email', 'too-many-requests', 'email-not-verified', 'popup-blocked', 'user-disabled', 'email-already-in-use', 'weak-password', 'network-request-failed', 'some-new-code'];
+    expect(new Set(codes.map((code) => msg(`auth/${code}`))).size).toBe(codes.length);
+  });
+
+  test('a failure that is not known goes by what was being done', () => {
+    expect(authErrorMessage({ code: 'auth/some-new-code' }, 'ההרשמה נכשלה.')).toBe('ההרשמה נכשלה.');
+    expect(authErrorMessage({ code: 'auth/network-request-failed' }, 'ההרשמה נכשלה.')).toContain('חיבור');
   });
 
   test('anything unknown, or a non-Firebase error, gets the generic message', () => {

@@ -1,4 +1,4 @@
-import { summarizeTransactions, rankCategories } from './summaries';
+import { categoryTotals, summarizeTransactions, rankCategories } from './summaries';
 import { sumAgorot, sumAgorotBy, getAgorot } from './money';
 import { SOURCE, TYPE, UNCATEGORIZED } from '../constants';
 
@@ -118,6 +118,42 @@ describe('refunds', () => {
     const result = summarizeTransactions([bought('gadgets', 5000), refund('gadgets', 5000), refund('games', 700)]);
     expect(result.expensesByCategory).toEqual({ gadgets: 0, games: -700 });
     expect(result.totalExpense).toBe(-700);
+  });
+});
+
+describe('categoryTotals', () => {
+  const tx = (type, category, amountAgorot, source) => ({ type, category, amountAgorot, source, date: '2025-04-03' });
+
+  test('every category in use with its total and how many transactions it has, biggest first', () => {
+    expect(categoryTotals([
+      tx(TYPE.EXPENSE, 'food', 100), tx(TYPE.EXPENSE, 'rent', 900), tx(TYPE.EXPENSE, 'food', 50),
+      tx(TYPE.INCOME, 'pay', 5000), tx(TYPE.INCOME, 'gifts', 7000),
+    ])).toEqual({
+      spending: [{ name: 'rent', count: 1, agorot: 900 }, { name: 'food', count: 2, agorot: 150 }],
+      income: [{ name: 'gifts', count: 1, agorot: 7000 }, { name: 'pay', count: 1, agorot: 5000 }],
+    });
+  });
+
+  test('a refund lowers the spending of its category, which can end in credit', () => {
+    const { spending, income } = categoryTotals([
+      tx(TYPE.EXPENSE, 'food', 100, SOURCE.MAX), tx(TYPE.INCOME, 'food', 30, SOURCE.MAX), tx(TYPE.INCOME, 'gadgets', 40, SOURCE.MAX),
+    ]);
+    expect(spending).toEqual([{ name: 'food', count: 2, agorot: 70 }, { name: 'gadgets', count: 1, agorot: -40 }]);
+    expect(income).toEqual([]);
+  });
+
+  test('case and spaces do not make another category, and what has none is shown as such', () => {
+    expect(categoryTotals([tx(TYPE.EXPENSE, 'Food', 1), tx(TYPE.EXPENSE, ' food ', 2), tx(TYPE.EXPENSE, '', 9)]).spending).toEqual([
+      { name: UNCATEGORIZED, count: 1, agorot: 9 }, { name: 'Food', count: 2, agorot: 3 },
+    ]);
+  });
+
+  test('the spending adds up to the same total as on the other screens', () => {
+    const data = makeTransactions(300);
+    const { totalExpense, totalIncome } = summarizeTransactions(data);
+    const { spending, income } = categoryTotals(data);
+    const sum = (list) => list.reduce((total, { agorot }) => total + agorot, 0);
+    expect([sum(spending), sum(income)]).toEqual([totalExpense, totalIncome]);
   });
 });
 

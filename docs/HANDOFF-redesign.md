@@ -16,7 +16,7 @@ section wins). The user approved the direction and the decisions here.
 | 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | done, approved |
 | 5. Home screen | done, approved |
 | 6. Navigation and mobile bottom bar | done |
-| 7. Import dialog, categories, analytics, login, polish | |
+| 7. Import dialog, categories, analytics, login, app icon | done, waiting for the user's final review |
 
 ### Rules for this phase
 
@@ -72,7 +72,8 @@ section wins). The user approved the direction and the decisions here.
   `tailwind.config.js` names them: `text-title`, `text-section`, `text-hero`, `text-xs` (the 13px label size),
   `p-card`, `space-y-section`, `size-touch`/`h-touch` (44px), `bg-income-soft`, `bg-danger-soft`,
   `text-warning`, `bg-warning-soft`, `bg-de-emphasis`. `src/tokens.test.js` fails if a pair drops below AA.
-- `CHART_COLORS` in `src/constants.js` repeats the token values, because charts need plain hex.
+- `CHART_COLORS` in `src/constants.js` has the category colours and repeats two token values, because the chart
+  library needs plain hex.
 - `Button` and `Input` are at least 44px high on phones in every size.
 - `DialogContent` is a bottom sheet on phones and a centred panel from `sm` up, with one width for all
   dialogs. It returns focus to whatever opened it (`useReturnFocus`); Radix alone only does that for a
@@ -90,8 +91,8 @@ section wins). The user approved the direction and the decisions here.
 
 - `TransactionDialog` is self-contained: `open`, `onOpenChange` and an optional `transaction` to edit. It
   replaced the two-step form and its state in `TransactionsPage`.
-- `MainLayout` renders the one for adding and opens it from the sidebar button, the + button in the mobile top
-  bar (moves to the bottom bar in step 6) and the N key (by physical key, so it works in the Hebrew layout).
+- `MainLayout` renders the one for adding and opens it from the sidebar button, the + button in the bottom bar on
+  phones and the N key (by physical key, so it works in the Hebrew layout).
   `TransactionsPage` renders its own for editing.
 - Defaults: expense, today, cursor in the amount, and chips for the six most used categories of the type
   (`frequentCategories`: manual entries rank before card charges).
@@ -123,9 +124,8 @@ section wins). The user approved the direction and the decisions here.
   `DataContext`, so every page and total changes at once, and deletes the document in the `onTimeout` of the
   undo message. Both live above the router, so it survives navigation, and each delete has its own message and
   time. Ctrl+Z presses the newest undo. Closing the tab within the 6 seconds leaves the transaction in place.
-- The missing-category dialog is gone: "לא מסווג" (`UNCATEGORIZED`) on a row opens the form, which suggests categories, keeps what was
-  typed when a save fails, and remembers the choice for the merchant.
-- The import dialog moved to `components/ImportDialog.jsx` with its logic unchanged (step 7 redesigns it).
+- The missing-category dialog is gone: "לא מסווג" (`UNCATEGORIZED`) on a row opens the form, which suggests
+  categories, keeps what was typed when a save fails, and remembers the choice for the merchant.
 - `Bidi` wraps names of merchants and categories, so "IKEA ראשון לציון" reads in the right order.
 
 ### Navigation
@@ -158,7 +158,7 @@ section wins). The user approved the direction and the decisions here.
   and is only a reference: no "more" or "less".
 - `CategoryBars` links to the list with the category in the router state; the month is shared through
   `MonthContext`, so the list adds up to the same number.
-- `SpendingByMonth` and the category bars are plain HTML. Recharts is only used by Analytics now.
+- `SpendingByMonth` and the category bars are plain HTML. Recharts is only used for the ring on the analytics page.
 - The all-time totals are gone. So is the month bucketing by `Date` in `summaries.js`, and the timezone issue with
   it: every screen compares "YYYY-MM" strings now.
 
@@ -183,7 +183,43 @@ each with a test:
 - Manual entries go by category and calendar month, on any day.
 - Fixed costs: the built-in categories "חשבונות" (utilities) and "ביטוח", and rent, mortgage and loans by name.
 
-`useSuggestions.js` still has the other kinds (spikes, big one-off charges, fees). Nothing shows them.
+### Import
+
+- `components/ImportDialog.jsx` is one form: the card, the file, import. The button waits for both and everything is
+  locked while it runs. It says what it is doing, and after 8 seconds without an answer that there may be no
+  connection. Closing it does not stop the import; the outcome then comes as a message.
+- `lib/importStatement.js` turns the workbook into documents. **The ids must not change** (a test pins them), or a
+  statement that is already saved would come in twice.
+- A file with nothing in it for the chosen card is read once more as the other card, to say "you chose Max, but this
+  looks like an Isracard statement".
+- **The same file again** writes the same documents: nothing is doubled, but amounts and dates that were edited go
+  back to what the file says, and deleted rows return. Categories stay, because they are remembered by merchant.
+- **Known bug, waiting for the user's decision:** the id includes the place of the row in the file. A newer file of
+  the same statement with new rows above the old ones gives the old ones other ids, so they are saved twice. The
+  home screen asks for such a file when a statement was imported before its charge date.
+
+### Categories
+
+- `categoryTotals` in `lib/summaries.js` lists every category the transactions use, with its total over all months:
+  spending net of refunds, and income apart. Saved categories without transactions come apart, and only they can
+  be deleted, because a category goes on existing as long as a transaction has it.
+
+### Analytics
+
+- A period (`lib/analytics.js`) starts on the first day of a month and lasts to the end of this one, where the card
+  charges of the month are dated. "טווח אחר" goes by the same date, not by the purchase date like the list.
+- **Colours** (`lib/categoryColors.js`): the six biggest categories of all time have one each and the rest are grey.
+  It never looks at the chosen period, and it goes by the name, so categories that change places keep theirs. A
+  category that enters the biggest six takes the colour that became free. Every pair of the six and the grey was checked
+  for colour-blind readers. There is no green or red among them, because those mean income and overspending.
+- `MonthlyTotals` writes the name and the amount of every bar, so nothing needs hovering. The ring has no animation.
+
+### Login
+
+- One form with three uses: signing in, signing up, and asking for a link to choose a new password
+  (`sendPasswordReset`, Firebase's own email). An address without an account gets the same answer as one with.
+- What is missing or malformed is said next to the field before anything is sent.
+- `auth.languageCode = 'he'` makes Firebase write its emails and pages in Hebrew.
 
 ### For the Phase 3 proposals (do not build yet)
 

@@ -10,6 +10,11 @@ describe('buildImportReport', () => {
     expect(text(r)).not.toContain('דולג');
   });
 
+  test('it says which months the rows went to: the list may be showing another one', () => {
+    expect(text(buildImportReport({ imported: 3, attempted: 3, months: ['2026-10'] }))).toContain('3 פעולות יובאו לאוקטובר 2026.');
+    expect(text(buildImportReport({ imported: 3, attempted: 3, months: ['2026-10', '2026-11'] }))).toContain('יובאו לאוקטובר 2026, נובמבר 2026.');
+  });
+
   test('singular wording for one row', () => {
     expect(text(buildImportReport({ imported: 1, attempted: 1 }))).toContain('1 פעולה יובאה');
   });
@@ -28,23 +33,28 @@ describe('buildImportReport', () => {
     expect(text(r)).toContain('4 שורות דולגו');
   });
 
-  test('a partial failure says how many rows failed, in how many batches, and that retrying is safe', () => {
-    const r = buildImportReport({ imported: 450, attempted: 700, failedRows: 250, failedChunks: 1 });
-    expect(r.tone).toBe('partial');
-    expect(text(r)).toContain('450 פעולות יובאו');
-    expect(text(r)).toContain('250 פעולות לא נכתבו');
-    expect(text(r)).toContain('1 קבוצת כתיבה נכשלה');
-    expect(r.lines).toContain(RETRY_NOTE);
-    expect(RETRY_NOTE).toContain('המזהים קבועים');
+  test('rows that were saved by an earlier import are told apart', () => {
+    expect(text(buildImportReport({ imported: 12, attempted: 12, existing: 5 }))).toContain('5 מהן כבר היו שמורות');
+    const again = text(buildImportReport({ imported: 12, attempted: 12, existing: 12 }));
+    expect(again).toContain('כל 12 הפעולות');
+    expect(again).toContain('כבר היו שמורות');
+    expect(again).not.toContain('יובאו');
+    expect(text(buildImportReport({ imported: 1, attempted: 1, existing: 1 }))).toContain('הפעולה שבקובץ כבר הייתה שמורה');
   });
 
-  test('when every batch fails the import is reported as failed, with the retry note', () => {
-    const r = buildImportReport({ imported: 0, attempted: 300, failedRows: 300, failedChunks: 2 });
-    expect(r.tone).toBe('error');
-    expect(text(r)).toContain('לא נכתבה אף פעולה');
-    expect(text(r)).toContain('300 פעולות');
-    expect(text(r)).toContain('2 קבוצות כתיבה');
+  test('a partial failure says how many rows were not saved, and that trying again does not double the others', () => {
+    const r = buildImportReport({ imported: 450, attempted: 700 });
+    expect(r.tone).toBe('partial');
+    expect(text(r)).toContain('450 פעולות יובאו');
+    expect(text(r)).toContain('250 לא נשמרו');
     expect(r.lines).toContain(RETRY_NOTE);
+    expect(RETRY_NOTE).toContain('לא יוכפלו');
+  });
+
+  test('when nothing was saved the import is reported as failed', () => {
+    const r = buildImportReport({ imported: 0, attempted: 300 });
+    expect(r.tone).toBe('error');
+    expect(text(r)).toContain('אף פעולה לא נשמרה');
   });
 
   test('defaults describe an empty import', () => {

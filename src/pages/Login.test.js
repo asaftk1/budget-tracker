@@ -18,6 +18,7 @@ beforeEach(() => {
     signInWithGoogle: jest.fn(),
     signInWithEmail: jest.fn().mockResolvedValue({}),
     signUpWithEmail: jest.fn().mockResolvedValue({}),
+    sendPasswordReset: jest.fn().mockResolvedValue(),
     resendVerification: jest.fn().mockResolvedValue(true),
   };
   useAuth.mockReturnValue(auth);
@@ -40,117 +41,203 @@ const submit = (form) => act(async () => {
 });
 const click = (el) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
 const byText = (t) => [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes(t));
+const field = (name) => document.querySelector(`input[name=${name}]`);
+const form = () => document.querySelector('form');
+const submitButton = () => form().querySelector('[type=submit]');
+async function fill(email = 'a@b.co', password = 'secret1') {
+  await setInput(field('email'), email);
+  if (field('password')) await setInput(field('password'), password);
+}
+const fillAndSubmit = async (...values) => { await fill(...values); await submit(form()); };
+const errorOf = (name) => document.getElementById(field(name).getAttribute('aria-describedby'))?.textContent;
+const alertText = () => document.querySelector('[role=alert]')?.textContent;
+const statusText = () => document.querySelector('[role=status]').textContent;
+const reject = (fn, code) => fn.mockRejectedValue(Object.assign(new Error('x'), { code }));
 
-describe('Login form', () => {
-  test('the fields live inside one form, so Enter submits', async () => {
+describe('the form', () => {
+  test('every field has a visible label, and hints for the password manager', async () => {
     await renderLogin();
-    const form = document.body.querySelector('form');
-    expect(form).not.toBeNull();
-    expect(form.querySelector('input[type=email]')).not.toBeNull();
-    expect(form.querySelector('input[type=password]')).not.toBeNull();
+    for (const [name, label, hint] of [['email', 'אימייל', 'email'], ['password', 'סיסמה', 'current-password']]) {
+      expect(document.querySelector(`label[for="${field(name).id}"]`).textContent).toBe(label);
+      expect(field(name).getAttribute('autocomplete')).toBe(hint);
+    }
   });
 
-  test('submitting signs in with the typed credentials and does not reload the page', async () => {
+  test('submitting signs in with what was typed, without reloading the page', async () => {
     await renderLogin();
-    await setInput(document.body.querySelector('input[type=email]'), 'a@b.co');
-    await setInput(document.body.querySelector('input[type=password]'), 'secret1');
+    await fill('a@b.co', 'secret1');
     const event = new Event('submit', { bubbles: true, cancelable: true });
-    await act(async () => { document.body.querySelector('form').dispatchEvent(event); });
+    await act(async () => { form().dispatchEvent(event); });
     expect(event.defaultPrevented).toBe(true);
     expect(auth.signInWithEmail).toHaveBeenCalledWith('a@b.co', 'secret1');
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
   });
 
-  test('clicking the submit button submits the form', async () => {
+  test('only one button submits it, and Enter does the same', async () => {
     await renderLogin();
-    await click(document.body.querySelector('button[type=submit]'));
-    expect(auth.signInWithEmail).toHaveBeenCalledTimes(1);
+    expect(form().querySelectorAll('[type=submit]')).toHaveLength(1);
+    for (const button of document.querySelectorAll('button')) if (button !== submitButton()) expect(button.type).toBe('button');
   });
 
-  test('the other buttons are type=button and never submit', async () => {
-    await renderLogin();
-    const others = [...document.body.querySelectorAll('button:not([type=submit])')];
-    expect(others.length).toBeGreaterThanOrEqual(2); // mode switch and Google
-    for (const b of others) expect(b.getAttribute('type')).toBe('button');
-    await click(byText('Google'));
-    expect(auth.signInWithEmail).not.toHaveBeenCalled();
-  });
-
-  test('the browser tab says whether this is signing in or signing up', async () => {
+  test('the browser tab says what the page is for', async () => {
     await renderLogin();
     expect(document.title).toBe('התחברות · מעקב תקציב');
-    await click(byText('הירשם'));
+    await click(byText('להרשמה'));
     expect(document.title).toBe('הרשמה · מעקב תקציב');
+    await click(byText('להתחברות'));
+    await click(byText('שכחתי סיסמה'));
+    expect(document.title).toBe('איפוס סיסמה · מעקב תקציב');
   });
 
-  test('switching to sign-up changes what Enter does and the autofill hint', async () => {
+  test('while the server is asked the button is locked, so nothing is sent twice', async () => {
+    let finish;
+    auth.signInWithEmail.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     await renderLogin();
-    const password = () => document.body.querySelector('input[type=password]');
-    expect(password().getAttribute('autocomplete')).toBe('current-password');
-    await click(byText('הירשם'));
-    expect(password().getAttribute('autocomplete')).toBe('new-password');
-    await setInput(document.body.querySelector('input[type=email]'), 'n@b.co');
-    await setInput(password(), 'secret1');
-    await submit(document.body.querySelector('form'));
-    expect(auth.signUpWithEmail).toHaveBeenCalledWith('n@b.co', 'secret1');
+    await fillAndSubmit();
+    expect(submitButton().disabled).toBe(true);
+    await submit(form());
+    expect(auth.signInWithEmail).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({}); });
+    expect(submitButton().disabled).toBe(false);
+  });
+});
+
+describe('what is wrong is said next to the field', () => {
+  test('empty fields: nothing is sent, and the cursor goes to the first one', async () => {
+    await renderLogin();
+    await submit(form());
+    expect(errorOf('email')).toContain('יש להזין אימייל');
+    expect(errorOf('password')).toContain('יש להזין סיסמה');
+    expect(field('email').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field('email'));
     expect(auth.signInWithEmail).not.toHaveBeenCalled();
   });
 
-  test('inputs have accessible names and autofill hints', async () => {
+  test('typing takes the message of that field away', async () => {
     await renderLogin();
-    const email = document.body.querySelector('input[type=email]');
-    const password = document.body.querySelector('input[type=password]');
-    expect(email.getAttribute('aria-label')).toBeTruthy();
-    expect(password.getAttribute('aria-label')).toBeTruthy();
-    expect(email.getAttribute('autocomplete')).toBe('email');
+    await submit(form());
+    await setInput(field('email'), 'a@b.co');
+    expect(errorOf('email')).toBeUndefined();
+    expect(errorOf('password')).toBeTruthy();
   });
 
-  test('an unverified account shows an alert and the resend button works without submitting', async () => {
-    const error = new Error('x');
-    error.code = 'auth/email-not-verified';
-    auth.signInWithEmail.mockRejectedValue(error);
+  test('something that is not an address is not called a wrong password', async () => {
     await renderLogin();
-    await submit(document.body.querySelector('form'));
-    expect(document.body.querySelector('[role=alert]')).not.toBeNull();
-    const resend = [...document.body.querySelectorAll('button')].find((b) => b.className.includes('underline'));
-    expect(resend.getAttribute('type')).toBe('button');
-    await click(resend);
-    expect(auth.resendVerification).toHaveBeenCalledTimes(1);
+    await fillAndSubmit('not an address');
+    expect(errorOf('email')).toContain('לא תקינה');
+    expect(auth.signInWithEmail).not.toHaveBeenCalled();
+  });
+
+  test('a new password that is too short is refused before it is sent; an old one is not judged', async () => {
+    await renderLogin();
+    await fillAndSubmit('a@b.co', '12345');
     expect(auth.signInWithEmail).toHaveBeenCalledTimes(1);
-    expect(document.body.querySelector('[role=status]')).not.toBeNull();
+    await click(byText('להרשמה'));
+    await submit(form());
+    expect(errorOf('password')).toContain('6 תווים');
+    expect(auth.signUpWithEmail).not.toHaveBeenCalled();
   });
+});
 
-  const errorText = () => document.body.querySelector('[role=alert]')?.textContent;
-  const reject = (fn, code) => fn.mockRejectedValue(Object.assign(new Error('x'), { code }));
-
-  test('wrong credentials show a Hebrew message and no alert() is used', async () => {
-    window.alert = jest.fn();
+describe('what the server refuses', () => {
+  test('wrong credentials', async () => {
     reject(auth.signInWithEmail, 'auth/invalid-credential');
     await renderLogin();
-    await submit(document.body.querySelector('form'));
-    expect(errorText()).toBe('אימייל או סיסמה שגויים.');
-    expect(window.alert).not.toHaveBeenCalled();
+    await fillAndSubmit();
+    expect(alertText()).toBe('אימייל או סיסמה שגויים.');
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   test('too many requests has its own message', async () => {
     reject(auth.signInWithEmail, 'auth/too-many-requests');
     await renderLogin();
-    await submit(document.body.querySelector('form'));
-    expect(errorText()).toContain('יותר מדי ניסיונות');
+    await fillAndSubmit();
+    expect(alertText()).toContain('יותר מדי ניסיונות');
   });
 
-  test('a failed Google sign-in is caught and shown inline', async () => {
+  test('a failed sign-up is not called a failed sign-in', async () => {
+    reject(auth.signUpWithEmail, 'auth/some-new-code');
+    await renderLogin();
+    await click(byText('להרשמה'));
+    await fillAndSubmit();
+    expect(alertText()).toContain('ההרשמה נכשלה');
+  });
+
+  test('an unverified account can ask for the email again', async () => {
+    reject(auth.signInWithEmail, 'auth/email-not-verified');
+    await renderLogin();
+    await fillAndSubmit();
+    expect(alertText()).toContain('טרם אומת');
+    await click(byText('שליחת מייל האימות שוב'));
+    expect(auth.resendVerification).toHaveBeenCalledTimes(1);
+    expect(statusText()).toContain('נשלח');
+    expect(alertText()).toBeUndefined();
+  });
+
+  test('a failed Google sign-in is shown, a closed window is not a failure', async () => {
     reject(auth.signInWithGoogle, 'auth/popup-blocked');
     await renderLogin();
     await click(byText('Google'));
-    expect(errorText()).toContain('Google');
+    expect(alertText()).toContain('Google');
+    reject(auth.signInWithGoogle, 'auth/popup-closed-by-user');
+    await click(byText('Google'));
+    expect(alertText()).toBeUndefined();
+  });
+});
+
+describe('signing up', () => {
+  test('creates the account, then goes back to signing in and says to look for the email', async () => {
+    await renderLogin();
+    await click(byText('להרשמה'));
+    expect(field('password').getAttribute('autocomplete')).toBe('new-password');
+    await fillAndSubmit('n@b.co', 'secret1');
+    expect(auth.signUpWithEmail).toHaveBeenCalledWith('n@b.co', 'secret1');
+    expect(auth.signInWithEmail).not.toHaveBeenCalled();
+    expect(document.title).toContain('התחברות');
+    expect(statusText()).toContain('מייל');
+    expect([field('email').value, field('password').value]).toEqual(['n@b.co', '']);
   });
 
-  test('closing the Google popup shows no error', async () => {
-    reject(auth.signInWithGoogle, 'auth/popup-closed-by-user');
+  test('going from one to the other keeps the address and drops old messages', async () => {
+    reject(auth.signInWithEmail, 'auth/invalid-credential');
     await renderLogin();
-    await click(byText('Google'));
-    expect(document.body.querySelector('[role=alert]')).toBeNull();
+    await fillAndSubmit();
+    await click(byText('להרשמה'));
+    expect(alertText()).toBeUndefined();
+    expect(field('email').value).toBe('a@b.co');
+  });
+});
+
+describe('forgotten password', () => {
+  const open = async () => { await renderLogin(); await fill('a@b.co', 'x'); await click(byText('שכחתי סיסמה')); };
+
+  test('asks only for the address, which is already there, and sends a link', async () => {
+    await open();
+    expect(field('password')).toBeNull();
+    expect(byText('Google')).toBeUndefined();
+    expect(field('email').value).toBe('a@b.co');
+    await submit(form());
+    expect(auth.sendPasswordReset).toHaveBeenCalledWith('a@b.co');
+    // Not "we sent": whether the address has an account stays unsaid.
+    expect(statusText()).toMatch(/^אם יש חשבון/);
+  });
+
+  test('an empty address is not sent, and a failure is about the link', async () => {
+    await open();
+    await setInput(field('email'), '');
+    await submit(form());
+    expect(errorOf('email')).toContain('יש להזין אימייל');
+    expect(auth.sendPasswordReset).not.toHaveBeenCalled();
+
+    reject(auth.sendPasswordReset, 'auth/some-new-code');
+    await fillAndSubmit('a@b.co');
+    expect(alertText()).toContain('שליחת הקישור נכשלה');
+  });
+
+  test('back to signing in', async () => {
+    await open();
+    await click(byText('להתחברות'));
+    expect(field('password')).not.toBeNull();
+    expect(document.title).toContain('התחברות');
   });
 });

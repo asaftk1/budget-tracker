@@ -42,29 +42,27 @@ describe('Analytics money display', () => {
       { id: '1', type: TYPE.EXPENSE, date: day(1), category: 'clothes', amountAgorot: 50000, source: 'max' },
       { id: '2', type: TYPE.INCOME, date: day(2), category: 'clothes', amountAgorot: 12000, source: 'max' },
     ];
-    expect(await render(AnalyticsPage)).toContain('סה״כ הוצאות380.00 ₪');
+    expect(await render(AnalyticsPage)).toContain('סה״כ הוצאות380 ₪');
   });
 
-  test('a hundred charges of 0.10 add up to exactly 10.00, and an unusable amount counts as zero', async () => {
+  test('a hundred charges of 0.10 add up to 10, and an unusable amount counts as zero', async () => {
     mockDocs = Array.from({ length: 100 }, (_, i) => ({ id: `e${i}`, type: TYPE.EXPENSE, date: day(5), category: 'x', amount: 0.1 }));
     mockDocs.push({ id: 'bad', type: TYPE.EXPENSE, date: day(7), category: 'x', amount: 'abc' });
     const text = await render(AnalyticsPage);
-    expect(text).toContain('סה״כ הוצאות10.00 ₪');
+    expect(text).toContain('סה״כ הוצאות10 ₪');
     expect(text).not.toContain('NaN');
   });
 
   test('category totals, the grand total and percentages use exact agorot', async () => {
     mockDocs = [
-      { id: 'a1', type: TYPE.EXPENSE, date: day(1), category: 'a', amount: 0.1 },
-      { id: 'a2', type: TYPE.EXPENSE, date: day(2), category: 'a', amount: 0.2 },
-      { id: 'b1', type: TYPE.EXPENSE, date: day(3), category: 'b', amountAgorot: 505 },
+      { id: 'a1', type: TYPE.EXPENSE, date: day(1), category: 'a', amount: 100.1 },
+      { id: 'a2', type: TYPE.EXPENSE, date: day(2), category: 'a', amount: 200.2 },
+      { id: 'b1', type: TYPE.EXPENSE, date: day(3), category: 'b', amountAgorot: 505000 },
     ];
     const text = await render(AnalyticsPage);
-    expect(text).toContain('5.35 ₪'); // total: 30 + 505 agorot
-    expect(text).toContain('0.30 ₪');
-    expect(text).toContain('5.05 ₪');
-    expect(text).toContain('5.6%');
-    expect(text).toContain('94.4%');
+    expect(text).toContain('5,350 ₪');
+    expect(text).toContain('a300 ₪ · 6%');
+    expect(text).toContain('b5,050 ₪ · 94%');
   });
 
   test('uncategorised expenses are grouped under one label', async () => {
@@ -73,18 +71,7 @@ describe('Analytics money display', () => {
       { id: 'u2', type: TYPE.EXPENSE, date: day(2), amount: 2 },
     ];
     const text = await render(AnalyticsPage);
-    expect(text).toContain('3.00 ₪');
+    expect(text).toContain('לא מסווג3 ₪');
   });
 });
 
-describe('Analytics form labels', () => {
-  test('the two date filters are labelled', async () => {
-    mockDocs = [];
-    await render(AnalyticsPage);
-    for (const id of ['analytics-from', 'analytics-to']) {
-      const label = document.body.querySelector(`label[for=${id}]`);
-      expect(label).not.toBeNull();
-      expect(document.getElementById(id).tagName).toBe('INPUT');
-    }
-  });
-});

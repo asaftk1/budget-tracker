@@ -11,10 +11,10 @@ describe('constants', () => {
     expect(SOURCE).toEqual({ ISRACARD: 'isracard', MAX: 'max' });
   });
 
-  test('the chart palette is a list of distinct hex colours shared by both charts', () => {
-    expect(CHART_COLORS.palette).toHaveLength(8);
-    expect(new Set(CHART_COLORS.palette).size).toBe(8);
-    for (const colour of [...CHART_COLORS.palette, CHART_COLORS.income, CHART_COLORS.expense]) {
+  test('the chart colours are distinct hex values, the grey of the rest included', () => {
+    const colours = [...CHART_COLORS.palette, CHART_COLORS.other];
+    expect(new Set(colours).size).toBe(7);
+    for (const colour of colours) {
       expect(colour).toMatch(/^#[0-9a-fA-F]{6}$/);
     }
   });

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Bidi from './Bidi';
 import Money from './Money';
+import { formatShare } from '../lib/utils';
 
 const SHOWN = 6;
 
@@ -13,7 +14,6 @@ export default function CategoryBars({ spent, credited }) {
   const cut = spent.length > SHOWN + 1 ? SHOWN : spent.length;
   const rest = spent.slice(cut);
   const total = spent.reduce((sum, { value }) => sum + value, 0);
-  const share = (value) => (value / total < 0.01 ? '<1%' : `${Math.round((value / total) * 100)}%`);
 
   return (
     <ul className="space-y-1">
@@ -29,7 +29,7 @@ export default function CategoryBars({ spent, credited }) {
               <span className="shrink-0 text-sm text-muted-foreground">
                 <Money agorot={value} fractionDigits={0} className="font-semibold text-foreground" />
                 {' · '}
-                <span dir="ltr" className="inline-block tabular-nums">{share(value)}</span>
+                <span dir="ltr" className="inline-block tabular-nums">{formatShare(value, total)}</span>
               </span>
             </span>
             <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-border" aria-hidden="true">
