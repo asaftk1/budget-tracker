@@ -6,6 +6,11 @@ import { formatDay } from '../lib/formatDate';
 import { isRefund, purchaseDay, transactionName } from '../lib/transactions';
 import { SOURCE_LABELS, UNCATEGORIZED } from '../constants';
 
+// When a row is deleted the next one takes its place, under the same pointer and with the focus. The second
+// press of a double click must not delete that one too.
+const DOUBLE_PRESS_MS = 500;
+let lastDelete = 0;
+
 // One transaction: a compact row where there is little room (variant "card", inside a list) or a table row
 // (variant "table"). Both say the same: what it was, the day it was bought, its category, the card and the signed
 // amount. The sign tells an expense from income, so colour is never the only carrier.
@@ -29,7 +34,7 @@ export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) 
 
   if (variant === 'card') {
     // The least important comes last: a long line is cut there.
-    const details = [day, tx.category ? category : missingCategory, source].filter(Boolean);
+    const details = [day, tx.category ? category && <Bidi>{category}</Bidi> : missingCategory, source].filter(Boolean);
     return (
       <li>
         <button
@@ -53,6 +58,8 @@ export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) 
   }
 
   const handleDelete = (event) => {
+    if (Date.now() - lastDelete < DOUBLE_PRESS_MS) return;
+    lastDelete = Date.now();
     // The row is about to go. Hand the focus to the next one, so a keyboard user keeps the place.
     const row = event.currentTarget.closest('tr');
     (row.nextElementSibling ?? row.previousElementSibling)?.querySelector('[data-delete]')?.focus();
@@ -69,7 +76,7 @@ export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) 
         </div>
       </td>
       <td className="truncate px-3">
-        {tx.category ? category : (
+        {tx.category ? category && <Bidi>{category}</Bidi> : (
           <button
             type="button"
             onClick={() => onEdit(tx)}
@@ -86,7 +93,7 @@ export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) 
           <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`עריכת ${name}`} onClick={() => onEdit(tx)}>
             <Pencil size={16} aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-danger" data-delete="" aria-label={`מחיקת ${name}`} onClick={handleDelete}>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-danger" data-delete="" aria-label={`מחיקת ${name}`} onClick={handleDelete} onKeyDown={(event) => { if (event.repeat) event.preventDefault(); }}>
             <Trash2 size={16} aria-hidden="true" />
           </Button>
         </div>

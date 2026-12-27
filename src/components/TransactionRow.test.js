@@ -122,7 +122,8 @@ describe('the table variant', () => {
     expect(onDelete).toHaveBeenCalledWith(imported);
   });
 
-  test('deleting with the keyboard keeps the place: focus moves to the next row, or the previous one at the end', async () => {
+  // A list of three, in which a delete takes the row away at once, like in the app.
+  async function renderList() {
     const container = document.createElement('div');
     document.body.appendChild(container);
     function List() {
@@ -131,9 +132,42 @@ describe('the table variant', () => {
       return <table><tbody>{rows.map((tx) => <TransactionRow key={tx.id} tx={tx} variant="table" year="2026" onEdit={jest.fn()} onDelete={remove} />)}</tbody></table>;
     }
     await act(async () => { createRoot(container).render(<List />); });
+    return container;
+  }
+  // Each test starts long after the one before it.
+  let now = 0;
+  beforeEach(() => { now += 60000; jest.spyOn(Date, 'now').mockImplementation(() => now); });
+  afterEach(() => { Date.now.mockRestore(); });
+
+  test('deleting with the keyboard keeps the place: focus moves to the next row, or the previous one at the end', async () => {
+    const container = await renderList();
     await click(byLabel(container, 'מחיקת Shop B'));
     expect(document.activeElement.getAttribute('aria-label')).toContain('Shop C');
+    now += 1000;
     await click(byLabel(container, 'מחיקת Shop C'));
     expect(document.activeElement.getAttribute('aria-label')).toContain('Shop A');
+  });
+
+  test('the second press of a double click does not delete the row that took the place', async () => {
+    const container = await renderList();
+    const left = () => container.querySelectorAll('tr').length;
+    await click(byLabel(container, 'מחיקת Shop A'));
+    now += 200;
+    await click(byLabel(container, 'מחיקת Shop B'));
+    expect(left()).toBe(2);
+    now += 400;
+    await click(byLabel(container, 'מחיקת Shop B'));
+    expect(left()).toBe(1);
+  });
+
+  test('a key that is held down does not go on deleting', async () => {
+    const container = await renderList();
+    const press = (repeat) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+      byLabel(container, 'מחיקת Shop B').dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(false)).toBe(false);
+    expect(press(true)).toBe(true);
   });
 });

@@ -147,7 +147,7 @@ describe('what the money went on', () => {
 describe('the rest of the screen', () => {
   test('recent transactions are the latest purchases of the month, not the statement date', async () => {
     await render([tx('2026-12-03', 1, { description: 'early' }), tx('2026-12-20', 1, { description: 'late' }), onCard('2026-12', 1, { merchant: 'card' })]);
-    const names = [...card('פעולות אחרונות').querySelectorAll('li bdi')].map((n) => n.textContent);
+    const names = [...card('פעולות אחרונות').querySelectorAll('li')].map((li) => li.querySelector('bdi').textContent);
     expect(names).toEqual(['late', 'card', 'early']);
     expect(plain(card('פעולות אחרונות'))).toContain('7 בדצמ׳');
   });
