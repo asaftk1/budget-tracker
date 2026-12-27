@@ -31,10 +31,10 @@ export default function ExpenseBreakdown({ expensesByCategory, total, colors }) 
   }, [expensesByCategory, colors]);
 
   return (
-    <div className="flex flex-col gap-8 md:flex-row md:items-start">
+    <div className="flex flex-col gap-8 xl:flex-row xl:items-start">
       {/* The list next to it carries the same information, so the picture is hidden from screen readers. */}
       {slices.length > 0 && (
-        <div className="relative mx-auto h-56 w-56 shrink-0 md:mx-0" dir="ltr" aria-hidden="true">
+        <div className="relative mx-auto h-56 w-56 shrink-0 xl:mx-0" dir="ltr" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie data={slices} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="100%" stroke="#ffffff" strokeWidth={2} isAnimationActive={false}>

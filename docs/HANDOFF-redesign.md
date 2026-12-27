@@ -119,7 +119,8 @@ section wins). The user approved the direction and the decisions here.
 - The month view is oldest purchase first, like a statement. Text or a date range searches every month, newest
   first; the range goes by the purchase date. A category only narrows the chosen month.
 - `MonthContext` holds the chosen month for the list and the home screen. `MonthStepper` is its control.
-- `TransactionRow` is a one-button row on phones (tapping opens the form) and a table row on wider screens.
+- `TransactionRow` is a one-button row up to `lg` (pressing it opens the form) and a table row from there. Between
+  `md` and `lg` the sidebar leaves no room for a table: the names had no width at all. The card column starts at `xl`.
 - **Undo delete:** `deleteTransaction(tx)` in `useTransactions` hides the transaction through `setHidden` in
   `DataContext`, so every page and total changes at once, and deletes the document in the `onTimeout` of the
   undo message. Both live above the router, so it survives navigation, and each delete has its own message and

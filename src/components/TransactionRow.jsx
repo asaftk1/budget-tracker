@@ -6,8 +6,8 @@ import { formatDay } from '../lib/formatDate';
 import { isRefund, purchaseDay, transactionName } from '../lib/transactions';
 import { SOURCE_LABELS, UNCATEGORIZED } from '../constants';
 
-// One transaction: a compact row on phones (variant "card", inside a list) or a table row (variant
-// "table"). Both say the same: what it was, the day it was bought, its category, the card and the signed
+// One transaction: a compact row where there is little room (variant "card", inside a list) or a table row
+// (variant "table"). Both say the same: what it was, the day it was bought, its category, the card and the signed
 // amount. The sign tells an expense from income, so colour is never the only carrier.
 //   year: "YYYY"; the year is added to the date only when it is another one (installments can be old)
 export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) {
@@ -79,7 +79,7 @@ export default function TransactionRow({ tx, variant, year, onEdit, onDelete }) 
           </button>
         )}
       </td>
-      <td className="px-3 text-muted-foreground">{source}</td>
+      <td className="hidden px-3 text-muted-foreground xl:table-cell">{source}</td>
       <td className="px-3"><TransactionAmount tx={tx} className="font-semibold" /></td>
       <td className="px-1">
         <div className="flex justify-end">

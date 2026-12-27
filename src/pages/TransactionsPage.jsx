@@ -66,7 +66,7 @@ export default function TransactionsPage() {
           </Button>
         </div>
 
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <MonthStepper transactions={transactions} disabled={allMonths} />
           <div className="flex flex-1 gap-2">
             <div className="relative flex-1">
@@ -153,26 +153,19 @@ export default function TransactionsPage() {
             </StateMessage>
           ) : (
             <>
-              <ul className="divide-y md:hidden">
+              {/* Next to the sidebar a table only has room for the names from lg up, and for the card from xl. */}
+              <ul className="divide-y lg:hidden">
                 {rows.map((tx) => <TransactionRow key={tx.id} tx={tx} variant="card" year={year} onEdit={edit} />)}
               </ul>
-              <table className="hidden w-full table-fixed border-collapse text-sm md:table">
-                <colgroup>
-                  <col className="w-[8.5rem]" />
-                  <col />
-                  <col className="w-[24%]" />
-                  <col className="w-24" />
-                  <col className="w-36" />
-                  <col className="w-24" />
-                </colgroup>
+              <table className="hidden w-full table-fixed border-collapse text-sm lg:table">
                 <thead>
                   <tr className="border-b text-start text-xs text-muted-foreground">
-                    <th scope="col" className="px-3 py-2 text-start font-medium">תאריך רכישה</th>
+                    <th scope="col" className="w-28 px-3 py-2 text-start font-medium">תאריך רכישה</th>
                     <th scope="col" className="px-3 py-2 text-start font-medium">בית עסק או תיאור</th>
-                    <th scope="col" className="px-3 py-2 text-start font-medium">קטגוריה</th>
-                    <th scope="col" className="px-3 py-2 text-start font-medium">כרטיס</th>
-                    <th scope="col" className="px-3 py-2 text-start font-medium">סכום</th>
-                    <th scope="col"><span className="sr-only">עריכה ומחיקה</span></th>
+                    <th scope="col" className="w-[24%] px-3 py-2 text-start font-medium">קטגוריה</th>
+                    <th scope="col" className="hidden w-24 px-3 py-2 text-start font-medium xl:table-cell">כרטיס</th>
+                    <th scope="col" className="w-32 px-3 py-2 text-start font-medium">סכום</th>
+                    <th scope="col" className="w-24"><span className="sr-only">עריכה ומחיקה</span></th>
                   </tr>
                 </thead>
                 <tbody>
