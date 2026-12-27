@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card';
 import { BarChart3, Clock, PieChart as PieChartIcon, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
-import Suggestions from '../components/Suggestions';
 import Money from '../components/Money';
 import IncomeExpenseBars from '../components/IncomeExpenseBars';
 import ExpenseBreakdown from '../components/ExpenseBreakdown';
@@ -167,9 +166,6 @@ export default function Dashboard() {
                     )}
                 </CardContent>
             </Card>
-
-            {/* Saving suggestions, computed locally */}
-            <Suggestions transactions={transactions} />
             </PageState>
         </div>
     );

@@ -47,7 +47,8 @@ section wins). The user approved the direction and the decisions here.
   charge. The user approved the new field; search already read it.
 - **`originalDate`** (the purchase date) is shown and sorted by, with the year when it differs from the
   displayed month's year, and falls back to `date`.
-- **Savings suggestions** stay off the home screen until their logic is fixed; propose the fix first.
+- **Savings suggestions** are off the home screen until their logic is fixed; propose the fix first. The
+  `Suggestions` component is kept, unused, for when they come back.
 - **Refunds counted as income**: propose a fix that also covers saved transactions and wait for approval
   before building the home screen.
 - **Max category names** wait for Phase 3, together with merging categories. The timezone issue in
