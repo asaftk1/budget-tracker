@@ -20,6 +20,11 @@ import { useAuth } from './AuthContext';
 // The user's merchant-category map is not listened to; the import reads it once when it runs.
 
 export const LOAD_ERROR_MESSAGE = 'טעינת הנתונים נכשלה. נסה/י לרענן את הדף.';
+export const OFFLINE_MESSAGE = 'אין חיבור לשרת. הנתונים יופיעו כשהחיבור יחזור.';
+
+// Without a connection Firestore answers with an empty list from its own memory. Until the server was
+// heard once this says nothing about what the user has, so it must not pass for "no data".
+const isUnknown = (snap, ready) => !ready && snap.empty && snap.metadata.fromCache;
 
 const DataContext = createContext(null);
 
@@ -59,7 +64,9 @@ export function DataProvider({ children }) {
         const transactions = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         latestTransactions.current = transactions;
         // A good snapshot after an error means the listener recovered.
-        setState((prev) => ({ ...prev, transactions, txReady: true, error: null }));
+        setState((prev) => (isUnknown(snap, prev.txReady)
+          ? { ...prev, error: OFFLINE_MESSAGE }
+          : { ...prev, transactions, txReady: true, error: null }));
       },
       fail('transactions')
     );
@@ -67,7 +74,9 @@ export function DataProvider({ children }) {
       query(collection(db, 'categories'), where('uid', '==', uid)),
       (snap) => {
         const categoryDocs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setState((prev) => ({ ...prev, categoryDocs, catReady: true, error: null }));
+        setState((prev) => (isUnknown(snap, prev.catReady)
+          ? { ...prev, error: OFFLINE_MESSAGE }
+          : { ...prev, categoryDocs, catReady: true, error: null }));
       },
       fail('categories')
     );

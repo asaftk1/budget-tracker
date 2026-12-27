@@ -62,6 +62,10 @@ section wins). The user approved the direction and the decisions here.
   user's saved category for the merchant, then the category on the statement. (Max gets no keyword rules:
   its own category names wait for Phase 3.) Importing the same file again no longer undoes a correction.
 
+- Opened without a connection, the app said "no transactions yet" to a user who has some: Firestore's first answer
+  is then an empty list from its own memory. `DataContext` now says that there is no connection, and shows the data
+  when the server answers. (An old bug, found while checking step 6.)
+
 ### Design tokens and shared components
 
 - `src/index.css` holds the values (colours, radii, card and section spacing, hero size) and

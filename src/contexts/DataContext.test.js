@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as fs from 'firebase/firestore';
-import { DataProvider, useData, LOAD_ERROR_MESSAGE } from './DataContext';
+import { DataProvider, useData, LOAD_ERROR_MESSAGE, OFFLINE_MESSAGE } from './DataContext';
 
 jest.mock('../firebase', () => ({ db: { __db: true } }));
 let mockAuthUser;
@@ -113,6 +113,45 @@ describe('listeners', () => {
     await mount();
     expect(listeners).toHaveLength(0);
     expect(latest.loading).toBe(true);
+  });
+});
+
+describe('opened without a connection', () => {
+  // What Firestore reports then: an empty list from its own memory, which nobody has filled yet.
+  const emitFromMemory = (col) => act(async () => listeners.filter((l) => l.col === col && !l.cancelled)
+    .forEach((l) => l.next({ docs: [], empty: true, metadata: { fromCache: true } })));
+
+  test('it says so, and does not take the empty answer for "no data"', async () => {
+    await mount();
+    await emitFromMemory('transactions');
+    await emitFromMemory('categories');
+    expect(latest.error).toBe(OFFLINE_MESSAGE);
+    expect(latest.loading).toBe(false);
+  });
+
+  test('the data replaces the message once the server answers, with loading in between', async () => {
+    await mount();
+    await emitFromMemory('transactions');
+    await emitFromMemory('categories');
+    await emit('categories', [{ id: 'c1', name: 'food' }]);
+    expect(latest).toMatchObject({ error: null, loading: true });
+    await emit('transactions', [{ id: 't1' }]);
+    expect(latest).toMatchObject({ error: null, loading: false, transactions: [{ id: 't1' }] });
+  });
+
+  test('a user the server knows to have no data is not offline', async () => {
+    await mount();
+    await emit('transactions', []);
+    await emit('categories', []);
+    expect(latest).toMatchObject({ error: null, loading: false, transactions: [] });
+  });
+
+  test('after loading, deleting the last one without a connection empties the list', async () => {
+    await mount();
+    await emit('transactions', [{ id: 't1' }]);
+    await emit('categories', []);
+    await emitFromMemory('transactions');
+    expect(latest).toMatchObject({ error: null, transactions: [] });
   });
 });
 
