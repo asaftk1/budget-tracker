@@ -32,6 +32,7 @@ let currentUser;
 let seed;
 let unsubs;
 let batches;
+let listeners; // collection name -> send its seed again, like a live update
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,6 +40,7 @@ beforeEach(() => {
   seed = { transactions: [], categories: [] };
   unsubs = [];
   batches = [];
+  listeners = {};
 
   authMod.getAuth.mockImplementation(() => ({ currentUser }));
   authMod.onAuthStateChanged.mockImplementation((auth, cb) => {
@@ -51,7 +53,7 @@ beforeEach(() => {
   fs.query.mockImplementation((c, ...w) => ({ __col: c.__col, w: w.map((x) => x.__where) }));
   fs.doc.mockImplementation((db, col, id) => ({ __doc: `${col}/${id}` }));
   fs.onSnapshot.mockImplementation((q, cb) => {
-    cb({
+    listeners[q.__col] = () => cb({
       docs: seed[q.__col].map((d) => ({
         id: d.id,
         data: () => {
@@ -60,6 +62,7 @@ beforeEach(() => {
         },
       })),
     });
+    listeners[q.__col]();
     return () => unsubs.push(q.__col);
   });
   fs.addDoc.mockResolvedValue({ id: 'new' });
@@ -218,6 +221,22 @@ describe('undoAdd', () => {
     const saved = await result.current.saveTransaction({ formData: form, type: 'T' });
     await result.current.undoAdd(saved);
     expect(deleted()).toEqual(['transactions/new-transactions', 'categories/new-categories']);
+  });
+
+  // "Save and add another": the second transaction uses the category the first one created. The undo
+  // of the first runs from the render in which it was saved, before the second existed.
+  test('keeps the new category when another transaction uses it by now', async () => {
+    const { result } = await renderHook();
+    const { saveTransaction, undoAdd } = result.current;
+    const first = await saveTransaction({ formData: form, type: 'T' });
+    seed.categories = [{ id: 'new-categories', uid: 'u1', name: 'Food' }];
+    seed.transactions = [
+      { id: first.id, uid: 'u1', category: 'Food' },
+      { id: 'second', uid: 'u1', category: ' food ' },
+    ];
+    await act(async () => { listeners.categories(); listeners.transactions(); });
+    await undoAdd(first);
+    expect(deleted()).toEqual(['transactions/new-transactions']);
   });
 
   test('leaves a category that was there before', async () => {

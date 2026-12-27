@@ -18,7 +18,7 @@ import { useData } from '../contexts/DataContext';
 import { normalizeMerchantName } from '../lib/categorize';
 import { chunk, MAX_BATCH_SIZE } from '../lib/transactionId';
 import { toAgorot, fromAgorot } from '../lib/money';
-import { cleanCategoryName, hasCategory, resolveCategory } from '../lib/categories';
+import { categoryKey, cleanCategoryName, hasCategory, resolveCategory } from '../lib/categories';
 
 // Map<normalizedMerchant, category> of the user's saved merchant categories.
 export const loadMerchantCategoryMap = async (uid) => {
@@ -86,11 +86,11 @@ export const commitTransactions = async (pending, onChunkError) => {
 
 export default function useTransactions() {
   // Live data comes from the shared provider; this hook adds the write operations.
-  const { transactions, categories, loading, error } = useData();
+  const { transactions, categories, loading, error, getTransactions } = useData();
 
   // Create or update a transaction from the add/edit form. Adds the category to the user's
   // category list if it is new. Returns false when nobody is signed in (nothing is written),
-  // otherwise { id, newCategoryId }, where newCategoryId is set only if this save created one.
+  // otherwise { id, newCategory }, where newCategory ({ id, name }) is set only if this save created one.
   // The caller validates the amount first; an invalid amount here throws.
   const saveTransaction = async ({ formData, type, editTransaction }) => {
     const auth = getAuth();
@@ -111,13 +111,13 @@ export default function useTransactions() {
       uid: user.uid
     };
 
-    let newCategoryId;
+    let newCategory;
     if (!hasCategory(categories, formData.category)) {
       const created = await addDoc(collection(db, 'categories'), {
         name: cleanCategoryName(formData.category),
         uid: user.uid
       });
-      newCategoryId = created.id;
+      newCategory = { id: created.id, name: transactionData.category };
     }
 
     if (editTransaction) {
@@ -126,18 +126,21 @@ export default function useTransactions() {
       if (editTransaction.merchant && transactionData.category) {
         await saveMerchantCategory(user.uid, editTransaction.merchant, transactionData.category, null);
       }
-      return { id: editTransaction.id, newCategoryId };
+      return { id: editTransaction.id, newCategory };
     }
 
     const added = await addDoc(collection(db, 'transactions'), transactionData);
-    return { id: added.id, newCategoryId };
+    return { id: added.id, newCategory };
   };
 
-  // Take back an add: the transaction, and the category if adding it created one. saved is what
-  // saveTransaction returned.
-  const undoAdd = async ({ id, newCategoryId }) => {
+  // Take back an add: the transaction, and the category if adding it created one that nothing else
+  // uses by now. The argument is what saveTransaction returned.
+  const undoAdd = async ({ id, newCategory }) => {
     await deleteDoc(doc(db, 'transactions', id));
-    if (newCategoryId) await deleteDoc(doc(db, 'categories', newCategoryId));
+    if (!newCategory) return;
+    const key = categoryKey(newCategory.name);
+    const inUse = getTransactions().some((tx) => tx.id !== id && categoryKey(tx.category) === key);
+    if (!inUse) await deleteDoc(doc(db, 'categories', newCategory.id));
   };
 
   const deleteTransaction = (id) => deleteDoc(doc(db, 'transactions', id));
