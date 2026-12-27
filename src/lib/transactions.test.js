@@ -11,6 +11,15 @@ describe('dayKey', () => {
       expect(dayKey(v)).toBeNull();
     }
   });
+  // Formatting such a day throws, and one stored document would take the whole app down.
+  test('a day that does not exist counts as none', () => {
+    for (const v of ['2026-13-05', '2026-00-10', '2000-00-00', '2025-25-12', '2026-02-30', '2026-02-29', '2026-04-31T10:00:00Z']) {
+      expect(dayKey(v)).toBeNull();
+    }
+    expect(dayKey('2028-02-29')).toBe('2028-02-29');
+    expect(monthOf({ date: '2026-13-05' })).toBeNull();
+    expect(purchaseDay({ date: '2026-11-30', originalDate: '2025-25-12' })).toBe('2026-11-30');
+  });
 });
 
 describe('the day and the month of a transaction', () => {

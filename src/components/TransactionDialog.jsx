@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { ChoiceGroup } from './ui/choice';
 import Bidi from './Bidi';
-import DateField from './DateField';
+import DateField, { MAX_DATE, MIN_DATE } from './DateField';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -18,7 +18,7 @@ import { amountError, formatMoney, fromAgorot, getAgorot, toAgorot, MAX_AMOUNT_A
 import { SAVE_FAILED_MESSAGE, SOURCE_LABELS, TYPE } from '../constants';
 
 const TYPE_OPTIONS = [{ value: TYPE.EXPENSE, label: TYPE.EXPENSE }, { value: TYPE.INCOME, label: TYPE.INCOME }];
-// On a card statement, money coming in is a refund (see isRefund in lib/summaries).
+// On a card statement, money coming in is a refund (see isRefund in lib/transactions).
 const CARD_TYPE_OPTIONS = [TYPE_OPTIONS[0], { value: TYPE.INCOME, label: 'זיכוי' }];
 
 // Form messages for amountError() codes.
@@ -44,6 +44,8 @@ function validate({ amount, category, date }) {
   if (amountCode) errors.amount = AMOUNT_MESSAGES[amountCode];
   if (!category.trim()) errors.category = 'יש לבחור קטגוריה';
   if (!date) errors.date = 'יש לבחור תאריך';
+  // Five digits for the year sort before the others, so the length is checked too.
+  else if (date.length > 10 || date < MIN_DATE || date > MAX_DATE) errors.date = 'השנה צריכה להיות בארבע ספרות, למשל 2026';
   return errors;
 }
 
@@ -97,9 +99,14 @@ function TransactionForm({ transaction, initialType = TYPE.EXPENSE, initialDate,
   }, [saving]);
 
   const categoryOptions = useMemo(() => dedupeCategories(categories), [categories]);
-  const frequent = useMemo(() => frequentCategories(transactions, type), [transactions, type]);
+  // A refund gives back something that was bought, so a card charge always gets the categories of spending.
+  const boughtWithCard = Boolean(transaction?.source);
+  const frequent = useMemo(
+    () => frequentCategories(transactions, boughtWithCard ? TYPE.EXPENSE : type),
+    [transactions, type, boughtWithCard]
+  );
   // An imported transaction is named by its merchant. Free text goes to its own field and never to
-  // merchant, which the import and the saving suggestions use as a key.
+  // merchant, which the import and the recurring charges use as a key.
   const merchant = transaction?.merchant;
 
   const setField = (name, value) => {
@@ -202,7 +209,7 @@ function TransactionForm({ transaction, initialType = TYPE.EXPENSE, initialDate,
             {notice.onAction && (
               <button
                 type="button"
-                onClick={() => { notice.onAction(); formRef.current.elements.amount.focus(); }}
+                onClick={() => { setNotice(null); notice.onAction(); formRef.current.elements.amount.focus(); }}
                 className="-me-2 h-touch shrink-0 rounded-control px-2 font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {notice.actionLabel}

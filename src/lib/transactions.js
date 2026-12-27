@@ -3,10 +3,14 @@ import { TYPE } from '../constants';
 // Facts about a single transaction, shared by the screens. Days are "YYYY-MM-DD" and months "YYYY-MM"
 // strings: they sort in calendar order and cannot shift with the time zone.
 
-// The day of a stored date (a plain date or an ISO timestamp), or null when it has none.
+// The day of a stored date (a plain date or an ISO timestamp), or null when it has none. A day that does not
+// exist (month 13, the 30th of February) counts as none: formatting one throws.
 export function dayKey(date) {
-  const match = typeof date === 'string' ? date.match(/^(\d{4}-\d{2}-\d{2})(?:$|T|\s)/) : null;
-  return match ? match[1] : null;
+  const match = typeof date === 'string' && /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/.exec(date);
+  if (!match) return null;
+  const [, year, month, day] = match.map(Number);
+  const real = new Date(Date.UTC(year, month - 1, day));
+  return real.getUTCMonth() === month - 1 && real.getUTCDate() === day ? date.slice(0, 10) : null;
 }
 
 // The month a transaction counts in. Card statements are imported with every row dated on the last day

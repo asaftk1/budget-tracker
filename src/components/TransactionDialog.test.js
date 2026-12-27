@@ -210,6 +210,17 @@ describe('what is missing is said next to the field', () => {
     expect(hook.saveTransaction).not.toHaveBeenCalled();
   });
 
+  // A browser takes "27/12/26" for the year 26 and lets a fifth digit in. Such a transaction is in no month one looks at.
+  test.each([['0026-12-27'], ['20266-12-27']])('a year that cannot be meant (%s) is not saved', async (date) => {
+    await open();
+    await type('amount', '45');
+    await type('category', 'rent');
+    await type('date', date);
+    await submit();
+    expect(errorOf('date')).toContain('ארבע ספרות');
+    expect(hook.saveTransaction).not.toHaveBeenCalled();
+  });
+
   test('an error goes away as soon as its field changes, also through a chip', async () => {
     await open();
     await submit();
@@ -234,6 +245,19 @@ describe('saving', () => {
     await flush();
     expect(hook.undoAdd).toHaveBeenCalledWith(SAVED);
     expect(toast().textContent).toContain('בוטלה');
+  });
+
+  test('undo pressed twice inside the dialog, before the server answers, runs once', async () => {
+    hook.undoAdd.mockReturnValue(new Promise(() => {}));
+    await open();
+    await fill();
+    await click(button('שמור והוסף עוד'));
+    await flush();
+    const undo = dialog().querySelector('[role=status] button');
+    await click(undo);
+    await click(undo);
+    expect(hook.undoAdd).toHaveBeenCalledTimes(1);
+    expect(dialog().querySelector('[role=status] button')).toBeNull();
   });
 
   test('a failed undo says the transaction is still there', async () => {
@@ -426,6 +450,9 @@ describe('editing', () => {
     await open({ transaction: { ...imported, type: TYPE.INCOME } });
     expect(checked()).toContain('זיכוי');
     expect(choice(TYPE.INCOME)).toBeUndefined();
+    // What was given back is something that was bought: the categories on offer are those of spending.
+    expect(choice('gifts')).toBeDefined();
+    expect(choice('salary')).toBeUndefined();
     await submit();
     expect(hook.saveTransaction.mock.calls[0][0].type).toBe(TYPE.INCOME);
   });
