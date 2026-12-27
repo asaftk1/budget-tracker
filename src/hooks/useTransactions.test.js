@@ -128,7 +128,7 @@ describe('saveTransaction', () => {
 
   test('adds a new transaction and a new category', async () => {
     const { result } = await renderHook();
-    await expect(result.current.saveTransaction({ formData: form, type: 'T' })).resolves.toBe(true);
+    await expect(result.current.saveTransaction({ formData: form, type: 'T' })).resolves.toBeTruthy();
     expect(fs.addDoc.mock.calls.map(([c, data]) => [c.__col, data])).toEqual([
       ['categories', { name: 'Food', uid: 'u1' }],
       ['transactions', { date: '2025-03-05', category: 'Food', amount: 12.5, amountAgorot: 1250, type: 'T', uid: 'u1' }],
@@ -205,6 +205,27 @@ describe('saveTransaction', () => {
     const { result } = await renderHook();
     await result.current.saveTransaction({ formData: form, type: 'T', editTransaction: { id: 't9' } });
     expect(fs.setDoc).not.toHaveBeenCalled();
+  });
+});
+
+describe('undoAdd', () => {
+  const form = { date: '2025-03-05', category: 'Food', amount: '12.5' };
+  const deleted = () => fs.deleteDoc.mock.calls.map(([d]) => d.__doc);
+  beforeEach(() => { fs.addDoc.mockImplementation(async (c) => ({ id: `new-${c.__col}` })); });
+
+  test('removes the added transaction and the category that adding it created', async () => {
+    const { result } = await renderHook();
+    const saved = await result.current.saveTransaction({ formData: form, type: 'T' });
+    await result.current.undoAdd(saved);
+    expect(deleted()).toEqual(['transactions/new-transactions', 'categories/new-categories']);
+  });
+
+  test('leaves a category that was there before', async () => {
+    seed.categories = [{ id: 'c1', uid: 'u1', name: 'Food' }];
+    const { result } = await renderHook();
+    const saved = await result.current.saveTransaction({ formData: form, type: 'T' });
+    await result.current.undoAdd(saved);
+    expect(deleted()).toEqual(['transactions/new-transactions']);
   });
 });
 

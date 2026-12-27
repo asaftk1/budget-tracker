@@ -1,102 +1,275 @@
-import { Plus, TrendingDown, TrendingUp } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import dayjs from 'dayjs';
 import { Button } from './ui/button';
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { ChoiceGroup } from './ui/choice';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { MAX_AMOUNT_AGOROT, fromAgorot } from '../lib/money';
-import { TYPE } from '../constants';
+import { useToast } from './ui/toast';
+import Money from './Money';
+import useTransactions from '../hooks/useTransactions';
+import { dedupeCategories, findCategory, frequentCategories } from '../lib/categories';
+import { dayKey } from '../lib/filterTransactions';
+import { amountError, formatMoney, fromAgorot, getAgorot, toAgorot, MAX_AMOUNT_AGOROT } from '../lib/money';
+import { SAVE_FAILED_MESSAGE, TYPE } from '../constants';
 
-// Add/edit transaction dialog with its trigger button. It is controlled by the parent.
-//   step 0: choose income or expense; step 1: the details form.
-//   amountError: validation message for the amount field ('' when valid).
-//   saveError: message shown when the last save failed ('' otherwise); the form keeps its values.
-//   onSave: called on submit (button click or Enter); the parent validates and saves.
-//   onChange: input change handler for the form fields (named date, category, amount).
-//   onSelectType(type): called with TYPE.INCOME or TYPE.EXPENSE from step 0.
-export default function TransactionDialog({
-  open,
-  onOpenChange,
-  step,
-  formData,
-  amountError = '',
-  saveError = '',
-  categories,
-  onChange,
-  onSelectType,
-  onSave,
-}) {
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    onSave();
-  };
+const TYPE_OPTIONS = [TYPE.EXPENSE, TYPE.INCOME].map((type) => ({ value: type, label: type }));
 
+// Form messages for amountError() codes.
+const AMOUNT_MESSAGES = {
+  required: 'יש להזין סכום',
+  invalid: 'הסכום חייב להיות מספר גדול מאפס',
+  'too-large': `הסכום גבוה מדי (מקסימום ${formatMoney(MAX_AMOUNT_AGOROT, { fractionDigits: 0 })})`,
+};
+
+// Without a connection Firestore holds the write until there is one, and gives no answer meanwhile.
+const SLOW_SAVE_MS = 4000;
+const SLOW_SAVE_MESSAGE = 'עדיין אין תשובה מהשרת. הפעולה תישמר כשהחיבור יחזור, כל עוד הדף נשאר פתוח.';
+
+// "1,250.50" may be typed as is. A comma anywhere else ("12,5") stays for the validation to refuse:
+// guessing what it meant could be wrong by a factor of ten.
+const withoutThousands = (text) =>
+  (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(text.trim()) ? text.replace(/,/g, '') : text);
+
+// The errors to show next to the fields, in the order the fields appear.
+function validate({ amount, category, date }) {
+  const errors = {};
+  const amountCode = amountError(amount);
+  if (amountCode) errors.amount = AMOUNT_MESSAGES[amountCode];
+  if (!category.trim()) errors.category = 'יש לבחור קטגוריה';
+  if (!date) errors.date = 'יש לבחור תאריך';
+  return errors;
+}
+
+const emptyFields = (date) => ({ amount: '', category: '', date, description: '' });
+
+// Add a transaction, or edit the one given. Self-contained: it reads the categories, saves, and says
+// what happened. A new transaction starts as an expense dated today with the cursor in the amount, so
+// "amount, category, Enter" is all it takes.
+export default function TransactionDialog({ open, onOpenChange, transaction = null }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button><Plus size={18} aria-hidden="true" />הוסף פעולה</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{step === 0 ? 'בחר סוג פעולה' : 'פרטי פעולה'}</DialogTitle>
-        </DialogHeader>
-
-        {step === 0 ? (
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Button variant="outline" className="h-auto flex-col gap-2 py-5 text-base" onClick={() => onSelectType(TYPE.INCOME)}>
-              <TrendingUp size={24} className="text-income" aria-hidden="true" />הכנסה
-            </Button>
-            <Button variant="outline" className="h-auto flex-col gap-2 py-5 text-base" onClick={() => onSelectType(TYPE.EXPENSE)}>
-              <TrendingDown size={24} className="text-expense" aria-hidden="true" />הוצאה
-            </Button>
-          </div>
-        ) : (
-          <form className="mt-4 space-y-4" noValidate onSubmit={handleSubmit}>
-            <div>
-              <Label htmlFor="transaction-date">תאריך</Label>
-              <Input id="transaction-date" type="date" name="date" value={formData.date} onChange={onChange} />
-            </div>
-            <div>
-              <Label htmlFor="transaction-category">קטגוריה</Label>
-              <Input
-                id="transaction-category"
-                list="category-options"
-                name="category"
-                value={formData.category}
-                onChange={onChange}
-              />
-              <datalist id="category-options">
-                {categories.map((cat, idx) => (
-                  <option key={idx} value={cat} />
-                ))}
-              </datalist>
-            </div>
-            <div>
-              <Label htmlFor="transaction-amount">סכום</Label>
-              <Input
-                id="transaction-amount"
-                type="number"
-                name="amount"
-                value={formData.amount}
-                onChange={onChange}
-                min="0.01"
-                max={fromAgorot(MAX_AMOUNT_AGOROT)}
-                step="0.01"
-                inputMode="decimal"
-                required
-                aria-invalid={amountError ? 'true' : undefined}
-                aria-describedby={amountError ? 'amount-error' : undefined}
-              />
-              {amountError && (
-                <p id="amount-error" role="alert" className="mt-1 text-sm text-danger">{amountError}</p>
-              )}
-            </div>
-            {saveError && (
-              <p role="alert" className="text-sm text-danger">{saveError}</p>
-            )}
-            <Button type="submit" className="mt-2 w-full">שמור</Button>
-          </form>
-        )}
+      <DialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          // Editing starts at the dialog itself, so the phone keyboard does not cover it.
+          (transaction ? event.target : event.target.querySelector('[name=amount]')).focus();
+        }}
+      >
+        <TransactionForm transaction={transaction} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
+
+function TransactionForm({ transaction, onDone }) {
+  const { transactions, categories, saveTransaction, undoAdd } = useTransactions();
+  const showToast = useToast();
+  const formRef = useRef(null);
+  const [today, yesterday] = [0, 1].map((days) => dayjs().subtract(days, 'day').format('YYYY-MM-DD'));
+
+  const [type, setType] = useState(transaction?.type ?? TYPE.EXPENSE);
+  const [fields, setFields] = useState(() => (transaction
+    ? {
+      amount: String(fromAgorot(getAgorot(transaction))),
+      category: transaction.category ?? '',
+      date: dayKey(transaction.date) ?? '',
+      description: transaction.description ?? '',
+    }
+    : emptyFields(today)));
+  const [errors, setErrors] = useState({}); // by field name, and "save" for a failed write
+  const [saving, setSaving] = useState(false);
+  // Shown inside the dialog while it is open: what the last save did, or why this one is waiting.
+  const [notice, setNotice] = useState(null);
+  useEffect(() => {
+    if (!saving) return undefined;
+    const timer = setTimeout(() => setNotice({ message: SLOW_SAVE_MESSAGE }), SLOW_SAVE_MS);
+    return () => clearTimeout(timer);
+  }, [saving]);
+
+  const categoryOptions = useMemo(() => dedupeCategories(categories), [categories]);
+  const frequent = useMemo(() => frequentCategories(transactions, type), [transactions, type]);
+  // An imported transaction is named by its merchant. Free text goes to its own field and never to
+  // merchant, which the import and the saving suggestions use as a key.
+  const merchant = transaction?.merchant;
+
+  const setField = (name, value) => {
+    setFields((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
+  };
+  // Props shared by the text fields.
+  const bind = (name) => ({
+    id: `transaction-${name}`,
+    name,
+    value: fields[name],
+    onChange: (event) => setField(name, event.target.value),
+    invalid: Boolean(errors[name]),
+    'aria-describedby': errors[name] ? `transaction-${name}-error` : undefined,
+  });
+
+  // report is showToast, or setNotice while the dialog is still open.
+  const undo = async (saved, report) => {
+    try {
+      await undoAdd(saved);
+      report({ message: 'ההוספה בוטלה' });
+    } catch (e) {
+      console.error('Failed to undo an added transaction', e);
+      report({ message: 'הביטול נכשל. הפעולה עדיין שמורה.' });
+    }
+  };
+
+  const save = async ({ addAnother = false } = {}) => {
+    if (saving) return;
+    const amount = withoutThousands(fields.amount);
+    const { category, date } = fields;
+    const description = fields.description.trim();
+
+    const problems = validate({ amount, category, date });
+    setErrors(problems);
+    const [firstProblem] = Object.keys(problems);
+    if (firstProblem) {
+      formRef.current.elements[firstProblem].focus();
+      return;
+    }
+
+    let saved;
+    setNotice(null);
+    setSaving(true);
+    try {
+      saved = await saveTransaction({
+        // An emptied description is still sent, so an edit clears the stored one.
+        formData: { date, category, amount, ...((description || transaction?.description) && { description }) },
+        type,
+        editTransaction: transaction,
+      });
+    } catch (e) {
+      console.error('Failed to save transaction', e);
+      // The form stays as typed, so nothing is lost.
+      setNotice(null);
+      if (formRef.current) setErrors({ save: SAVE_FAILED_MESSAGE });
+      else showToast({ message: `ה${type} לא נשמרה. ${SAVE_FAILED_MESSAGE}` });
+      return;
+    } finally {
+      setSaving(false);
+    }
+    if (!saved) return;
+
+    // On a slow connection the dialog may have been closed, or even opened again for the next
+    // transaction, before this save finished. Then only say what happened.
+    const stillOpen = Boolean(formRef.current);
+    const report = addAnother && stillOpen ? setNotice : showToast;
+    report(transaction ? { message: 'השינויים נשמרו' } : {
+      message: <>נשמרה {type}: <Money agorot={toAgorot(amount)} /> · <bdi>{category.trim()}</bdi></>,
+      actionLabel: 'ביטול',
+      onAction: () => undo(saved, report),
+    });
+    if (!stillOpen) return;
+    if (addAnother) {
+      setFields(emptyFields(date));
+      formRef.current.elements.amount.focus();
+    } else {
+      onDone();
+    }
+  };
+
+  const newTitle = type === TYPE.INCOME ? 'הכנסה חדשה' : 'הוצאה חדשה';
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{transaction ? 'עריכת פעולה' : newTitle}</DialogTitle>
+        {merchant && <p className="text-sm text-muted-foreground"><bdi>{merchant}</bdi></p>}
+      </DialogHeader>
+
+      <div role="status">
+        {notice && (
+          <div className="mt-3 flex min-h-touch items-center justify-between gap-3 rounded-control bg-muted px-3 py-1.5 text-sm">
+            <span className="min-w-0">{notice.message}</span>
+            {notice.onAction && (
+              <button
+                type="button"
+                onClick={() => { notice.onAction(); formRef.current.elements.amount.focus(); }}
+                className="-me-2 h-touch shrink-0 rounded-control px-2 font-semibold text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {notice.actionLabel}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <form ref={formRef} noValidate className="mt-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
+        <div className="space-y-4">
+          <ChoiceGroup label="סוג פעולה" variant="segments" options={TYPE_OPTIONS} value={type} onChange={setType} />
+
+          <div>
+            <Label htmlFor="transaction-amount">סכום</Label>
+            <div className="relative">
+              {/* A text field with the number keypad: a number field changes the amount on an arrow key
+                  and drops mistyped characters without a word. */}
+              <Input {...bind('amount')} inputSize="xl" inputMode="decimal" autoComplete="off" placeholder="0.00" dir="ltr" className="pe-12 text-end" />
+              <span className="pointer-events-none absolute inset-y-0 start-4 flex items-center text-title text-muted-foreground" aria-hidden="true">₪</span>
+            </div>
+            <FieldError name="amount" errors={errors} />
+          </div>
+
+          <div>
+            <Label htmlFor="transaction-category">קטגוריה</Label>
+            {frequent.length > 0 && (
+              <ChoiceGroup
+                label="קטגוריות נפוצות"
+                className="mb-2"
+                options={frequent.map((name) => ({ value: name, label: name }))}
+                value={findCategory(frequent, fields.category)}
+                onChange={(name) => setField('category', name)}
+              />
+            )}
+            <Input {...bind('category')} list="category-options" autoComplete="off" placeholder={frequent.length > 0 ? 'או קטגוריה אחרת' : 'לדוגמה: מזון וצריכה'} />
+            <datalist id="category-options">
+              {categoryOptions.map((name) => <option key={name} value={name} />)}
+            </datalist>
+            <FieldError name="category" errors={errors} />
+          </div>
+
+          <div>
+            <Label htmlFor="transaction-date">תאריך</Label>
+            <div className="flex gap-2">
+              <ChoiceGroup
+                label="תאריך מהיר"
+                className="shrink-0"
+                options={[{ value: today, label: 'היום' }, { value: yesterday, label: 'אתמול' }]}
+                value={fields.date}
+                onChange={(date) => setField('date', date)}
+              />
+              <Input {...bind('date')} type="date" className="min-w-0" />
+            </div>
+            <FieldError name="date" errors={errors} />
+          </div>
+
+          {!merchant && (
+            <div>
+              <Label htmlFor="transaction-description">תיאור (רשות)</Label>
+              <Input {...bind('description')} autoComplete="off" />
+            </div>
+          )}
+
+          {errors.save && <p role="alert" className="text-sm text-danger">{errors.save}</p>}
+        </div>
+
+        {/* Stays in reach when the sheet is taller than the screen and scrolls. */}
+        <div className="sticky -bottom-card -mx-card -mb-card mt-2 flex gap-3 bg-card px-card pb-card pt-2">
+          <Button type="submit" className="flex-1" disabled={saving}>{saving ? 'שומר…' : 'שמור'}</Button>
+          {!transaction && (
+            <Button type="button" variant="outline" className="flex-1" disabled={saving} onClick={() => save({ addAnother: true })}>
+              שמור והוסף עוד
+            </Button>
+          )}
+        </div>
+      </form>
+    </>
+  );
+}
+
+const FieldError = ({ name, errors }) => (errors[name]
+  ? <p id={`transaction-${name}-error`} role="alert" className="mt-1.5 text-sm text-danger">{errors[name]}</p>
+  : null);

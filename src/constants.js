@@ -10,6 +10,9 @@ export const SOURCE = { ISRACARD: 'isracard', MAX: 'max' };
 // Label for expenses without a category in reports.
 export const UNCATEGORIZED = 'לא מסווג';
 
+// Shown next to the form after a failed write. The form keeps what was typed.
+export const SAVE_FAILED_MESSAGE = 'השמירה נכשלה. בדוק/י את החיבור ונסה/י שוב.';
+
 // Colours shared by the charts. Slices cycle through palette.
 export const CHART_COLORS = {
   // Colour-blind-safe categorical palette (Okabe-Ito based). Neighbouring slices differ in hue

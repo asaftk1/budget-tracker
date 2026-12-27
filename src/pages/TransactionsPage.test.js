@@ -51,98 +51,34 @@ const setInput = (el, value) => act(async () => {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
-async function openAddForm() {
+const today = new Date().toISOString().slice(0, 10);
+async function openEditForm(tx = { id: 't1', date: today, type: 'expense', category: 'food', amountAgorot: 1250 }) {
+  hook.transactions = [tx];
   const container = document.createElement('div');
   document.body.appendChild(container);
   await act(async () => { createRoot(container).render(<TransactionsPage />); });
-  await click(buttonWith('הוסף פעולה'));
-  await click(buttonWith('הוצאה'));
-  await setInput(document.body.querySelector('input[name=date]'), '2025-03-05');
-  await setInput(document.body.querySelector('input[name=category]'), 'food');
+  await click(document.body.querySelector('[aria-label="ערוך פעולה"]'));
+  return tx;
 }
-const submit = async () => {
-  await act(async () => {
-    document.body.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-  });
-  await flush();
-};
 const amountInput = () => document.body.querySelector('input[name=amount]');
 
-describe('add form amount validation', () => {
-  test.each([['', 'empty'], ['0', 'zero'], ['-5', 'negative'], ['abc', 'text'], ['10000000.01', 'above the bound']])(
-    'rejects %p (%s) with a visible error and saves nothing',
-    async (value) => {
-      await openAddForm();
-      await setInput(amountInput(), value);
-      await submit();
-      const alert = document.body.querySelector('[role=alert]');
-      expect(alert).not.toBeNull();
-      expect(alert.textContent.length).toBeGreaterThan(0);
-      expect(hook.saveTransaction).not.toHaveBeenCalled();
-    }
-  );
-
-  test('different problems give different messages', async () => {
-    await openAddForm();
-    const messages = [];
-    for (const value of ['', '0', '10000000.01']) {
-      await setInput(amountInput(), value);
-      await submit();
-      messages.push(document.body.querySelector('[role=alert]').textContent);
-    }
-    expect(new Set(messages).size).toBe(3);
-  });
-
-  test('the error disappears as soon as the amount is edited', async () => {
-    await openAddForm();
-    await setInput(amountInput(), '0');
-    await submit();
-    expect(document.body.querySelector('[role=alert]')).not.toBeNull();
-    await setInput(amountInput(), '5');
-    expect(document.body.querySelector('[role=alert]')).toBeNull();
-  });
-
-  test('a valid amount is saved and the dialog closes', async () => {
-    await openAddForm();
-    await setInput(amountInput(), '12.5');
-    await submit();
-    expect(hook.saveTransaction).toHaveBeenCalledTimes(1);
-    const arg = hook.saveTransaction.mock.calls[0][0];
-    expect(arg.formData).toEqual({ date: '2025-03-05', category: 'food', amount: '12.5' });
+// The form itself (validation, failed saves, undo) is tested in TransactionDialog.test.js.
+describe('editing', () => {
+  test('the edit button opens the form on that transaction, and saving updates it', async () => {
+    const tx = await openEditForm();
+    expect(amountInput().value).toBe('12.5');
+    await setInput(amountInput(), '13');
+    await act(async () => {
+      document.body.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flush();
+    expect(hook.saveTransaction.mock.calls[0][0]).toMatchObject({ formData: { amount: '13' }, editTransaction: tx });
     expect(document.body.querySelector('form')).toBeNull();
-  });
-
-  test('the upper bound itself is accepted', async () => {
-    await openAddForm();
-    await setInput(amountInput(), '10000000');
-    await submit();
-    expect(hook.saveTransaction).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('failed writes', () => {
   beforeEach(() => { jest.spyOn(console, 'error').mockImplementation(() => {}); });
-
-  test('a failed save keeps the dialog open and the form as typed, with a Hebrew error', async () => {
-    hook.saveTransaction.mockRejectedValue(new Error('offline'));
-    await openAddForm();
-    await setInput(amountInput(), '12.5');
-    await submit();
-    expect(document.body.querySelector('form')).not.toBeNull();
-    expect(amountInput().value).toBe('12.5');
-    expect(document.body.querySelector('input[name=category]').value).toBe('food');
-    expect(document.body.querySelector('[role=alert]').textContent).toContain('השמירה נכשלה');
-  });
-
-  test('after a failure, retrying and succeeding closes the dialog', async () => {
-    hook.saveTransaction.mockRejectedValueOnce(new Error('offline'));
-    await openAddForm();
-    await setInput(amountInput(), '12.5');
-    await submit();
-    await submit();
-    expect(hook.saveTransaction).toHaveBeenCalledTimes(2);
-    expect(document.body.querySelector('form')).toBeNull();
-  });
 
   test('a failed delete shows an inline error and does not use alert()', async () => {
     window.alert = jest.fn();
@@ -243,17 +179,6 @@ describe('search', () => {
     expect(merchants()).toEqual(['Cafe']);
   });
 
-  test('searching never touches the add form data', async () => {
-    await renderPage();
-    await openSearch();
-    await setInput(document.body.querySelector('#search-category'), 'food');
-    await click(document.body.querySelector('[role=dialog] button[aria-label], [role=dialog] button'));
-    // The add form starts empty even after a category was typed into the search.
-    await click(buttonWith('הוסף פעולה'));
-    await click(buttonWith('הוצאה'));
-    expect(document.body.querySelector('input[name=category]').value).toBe('');
-  });
-
   test('no results shows a message; clear search returns to the monthly view', async () => {
     await renderPage();
     await openSearch();
@@ -279,10 +204,9 @@ describe('loading, error and empty states', () => {
   const thisMonth = new Date().toISOString().slice(0, 10);
   const row = { id: 't1', date: thisMonth, type: 'expense', category: 'food', merchant: 'Shufersal', amountAgorot: 100 };
 
-  test('loading shows a Hebrew status, and the add and import buttons stay available', async () => {
+  test('loading shows a Hebrew status, and the import button stays available', async () => {
     await render({ loading: true });
     expect(status()).toContain('טוען');
-    expect(buttonWith('הוסף פעולה')).toBeTruthy();
     expect(buttonWith('ייבוא קובץ')).toBeTruthy();
   });
 
@@ -524,9 +448,8 @@ describe('import file problems', () => {
 });
 
 describe('memoised derivations', () => {
-  test('typing in the add form does not regroup the transactions', async () => {
-    hook.transactions = [{ id: 't1', date: new Date().toISOString().slice(0, 10), type: 'x', amount: 1 }];
-    await openAddForm();
+  test('typing in the form does not regroup the transactions', async () => {
+    await openEditForm();
     const callsAfterOpen = groupTransactionsByDate.mock.calls.length;
     expect(callsAfterOpen).toBeGreaterThan(0);
 

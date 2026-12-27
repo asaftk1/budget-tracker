@@ -1,113 +1,413 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import dayjs from 'dayjs';
 import TransactionDialog from './TransactionDialog';
-import { TYPE } from '../constants';
+import { ToastProvider } from './ui/toast';
+import useTransactions from '../hooks/useTransactions';
+import { TYPE, SOURCE } from '../constants';
+
+jest.mock('../hooks/useTransactions', () => ({ __esModule: true, default: jest.fn() }));
+
+const today = dayjs().format('YYYY-MM-DD');
+const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
+const SAVED = { id: 'new', newCategoryId: undefined };
+
+let hook;
+let onOpenChange;
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   document.body.innerHTML = '';
+  hook = {
+    transactions: [
+      { id: 'a', type: TYPE.EXPENSE, category: 'rent' },
+      { id: 'b', type: TYPE.EXPENSE, category: 'rent' },
+      { id: 'c', type: TYPE.EXPENSE, category: 'gifts' },
+      { id: 'd', type: TYPE.INCOME, category: 'salary' },
+    ],
+    categories: ['rent', 'gifts', 'salary', 'travel'],
+    saveTransaction: jest.fn().mockResolvedValue(SAVED),
+    undoAdd: jest.fn().mockResolvedValue(),
+  };
+  useTransactions.mockImplementation(() => hook);
+  onOpenChange = jest.fn();
 });
 
-const baseProps = () => ({
-  open: true,
-  onOpenChange: jest.fn(),
-  step: 0,
-  formData: { date: '2025-03-05', category: 'food', amount: '12.5' },
-  categories: ['food', 'travel'],
-  onChange: jest.fn(),
-  onSelectType: jest.fn(),
-  onSave: jest.fn(),
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const click = (el) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+const dialog = () => document.querySelector('[role=dialog]');
+const field = (name) => dialog().querySelector(`input[name=${name}]`);
+const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+const choice = (text) => [...dialog().querySelectorAll('label')].find((l) => l.textContent.trim() === text && l.querySelector('input[type=radio]'))?.querySelector('input');
+const checked = () => [...dialog().querySelectorAll('input[type=radio]:checked')].map((i) => i.closest('label').textContent.trim());
+const type = (name, value) => act(async () => {
+  const el = field(name);
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
 });
+// What Enter does in any field of the form.
+const submit = async () => {
+  const event = new Event('submit', { bubbles: true, cancelable: true });
+  await act(async () => { dialog().querySelector('form').dispatchEvent(event); });
+  await flush();
+  return event;
+};
+const errorOf = (name) => {
+  const id = field(name).getAttribute('aria-describedby');
+  return id ? document.getElementById(id)?.textContent : undefined;
+};
+const toast = () => [...document.querySelectorAll('[role=status]')].find((n) => !dialog()?.contains(n));
 
-async function render(props) {
+// Controlled like in the app: the dialog closes when it asks to.
+async function open(props = {}) {
+  function Page() {
+    const [isOpen, setIsOpen] = React.useState(true);
+    return (
+      <ToastProvider>
+        <TransactionDialog open={isOpen} onOpenChange={(value) => { onOpenChange(value); setIsOpen(value); }} {...props} />
+      </ToastProvider>
+    );
+  }
   const container = document.createElement('div');
   document.body.appendChild(container);
-  await act(async () => {
-    createRoot(container).render(<TransactionDialog {...props} />);
-  });
-  return container;
+  await act(async () => { createRoot(container).render(<Page />); });
 }
-const click = (el) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-const buttonWith = (text) => [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes(text));
 
-describe('TransactionDialog', () => {
-  test('when closed only the trigger is rendered', async () => {
-    await render({ ...baseProps(), open: false });
-    expect(document.body.querySelector('[role=dialog]')).toBeNull();
-    expect(document.body.querySelectorAll('button')).toHaveLength(1);
+describe('a new transaction', () => {
+  test('opens as an expense dated today, with the cursor in the amount', async () => {
+    await open();
+    expect(checked()).toEqual([TYPE.EXPENSE, 'היום']);
+    expect(field('date').value).toBe(today);
+    expect(document.activeElement).toBe(field('amount'));
   });
 
-  test('step 0 offers income and expense and reports the choice', async () => {
-    const props = baseProps();
-    await render(props);
-    expect(document.body.querySelector('input')).toBeNull();
-    await click(buttonWith('הכנסה'));
-    await click(buttonWith('הוצאה'));
-    expect(props.onSelectType.mock.calls).toEqual([[TYPE.INCOME], [TYPE.EXPENSE]]);
-  });
-
-  test('step 1 shows the form fields with their values and the category suggestions', async () => {
-    await render({ ...baseProps(), step: 1 });
-    expect(document.body.querySelector('input[name=date]').value).toBe('2025-03-05');
-    expect(document.body.querySelector('input[name=category]').value).toBe('food');
-    expect(document.body.querySelector('input[name=amount]').value).toBe('12.5');
-    const options = [...document.body.querySelectorAll('datalist#category-options option')].map((o) => o.value);
-    expect(options).toEqual(['food', 'travel']);
-  });
-
-  test('the amount field has min, max, step and required, and no error by default', async () => {
-    await render({ ...baseProps(), step: 1 });
-    const amount = document.body.querySelector('input[name=amount]');
-    expect(amount.getAttribute('min')).toBe('0.01');
-    expect(amount.getAttribute('max')).toBe('10000000');
-    expect(amount.getAttribute('step')).toBe('0.01');
-    expect(amount.required).toBe(true);
-    expect(document.body.querySelector('[role=alert]')).toBeNull();
-    expect(amount.getAttribute('aria-invalid')).toBeNull();
-  });
-
-  test('an amount error is shown and linked to the field', async () => {
-    await render({ ...baseProps(), step: 1, amountError: 'bad amount' });
-    const alert = document.body.querySelector('[role=alert]');
-    const amount = document.body.querySelector('input[name=amount]');
-    expect(alert.textContent).toBe('bad amount');
-    expect(amount.getAttribute('aria-invalid')).toBe('true');
-    expect(amount.getAttribute('aria-describedby')).toBe(alert.id);
-  });
-
-  test('submitting the form (Enter key) calls onSave once without a page reload', async () => {
-    const props = { ...baseProps(), step: 1 };
-    await render(props);
-    const form = document.body.querySelector('form');
-    const event = new Event('submit', { bubbles: true, cancelable: true });
-    await act(async () => { form.dispatchEvent(event); });
-    expect(props.onSave).toHaveBeenCalledTimes(1);
+  test('an amount and a category are enough; Enter saves and closes', async () => {
+    await open();
+    await type('amount', '45');
+    await type('category', 'travel');
+    const event = await submit();
     expect(event.defaultPrevented).toBe(true);
-  });
-
-  test('every label is tied to its input (htmlFor matches an existing id)', async () => {
-    await render({ ...baseProps(), step: 1 });
-    const labels = [...document.body.querySelectorAll('form label')];
-    expect(labels).toHaveLength(3);
-    for (const label of labels) {
-      const input = document.getElementById(label.getAttribute('for'));
-      expect(input).not.toBeNull();
-      expect(input.tagName).toBe('INPUT');
-    }
-    expect(new Set(labels.map((l) => l.getAttribute('for'))).size).toBe(3);
-  });
-
-  test('typing calls onChange and the save button calls onSave', async () => {
-    const props = { ...baseProps(), step: 1 };
-    await render(props);
-    const amount = document.body.querySelector('input[name=amount]');
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(amount), 'value').set.call(amount, '99');
-      amount.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(hook.saveTransaction).toHaveBeenCalledTimes(1);
+    expect(hook.saveTransaction).toHaveBeenCalledWith({
+      formData: { date: today, category: 'travel', amount: '45' },
+      type: TYPE.EXPENSE,
+      editTransaction: null,
     });
-    expect(props.onChange).toHaveBeenCalledTimes(1);
-    const save = document.body.querySelector('button[type=submit]');
-    await click(save);
-    expect(props.onSave).toHaveBeenCalledTimes(1);
+    expect(dialog()).toBeNull();
+  });
+
+  test('the most used categories of the type are one tap away', async () => {
+    await open();
+    expect(choice('rent')).toBeTruthy();
+    expect(choice('salary')).toBeUndefined();
+    await click(choice('gifts'));
+    expect(field('category').value).toBe('gifts');
+
+    await click(choice(TYPE.INCOME));
+    expect(choice('salary')).toBeTruthy();
+    expect(choice('rent')).toBeUndefined();
+  });
+
+  test('typing a frequent category by hand marks its chip, whatever the case', async () => {
+    await open();
+    await type('category', ' RENT ');
+    expect(checked()).toContain('rent');
+    await type('category', 'something else');
+    expect(checked()).toEqual([TYPE.EXPENSE, 'היום']);
+  });
+
+  test('the type and the quick date are saved', async () => {
+    await open();
+    await click(choice(TYPE.INCOME));
+    await click(choice('אתמול'));
+    await type('amount', '100');
+    await type('category', 'salary');
+    await submit();
+    const [{ formData, type: savedType }] = hook.saveTransaction.mock.calls[0];
+    expect(savedType).toBe(TYPE.INCOME);
+    expect(formData.date).toBe(yesterday);
+  });
+
+  test('a description is optional and saved trimmed, under its own name and never as the merchant', async () => {
+    await open();
+    await type('amount', '45');
+    await type('category', 'gifts');
+    await type('description', '  book for Dana ');
+    await submit();
+    const [{ formData }] = hook.saveTransaction.mock.calls[0];
+    expect(formData.description).toBe('book for Dana');
+    expect(formData).not.toHaveProperty('merchant');
+  });
+
+  test('all of the user\'s categories are suggested while typing', async () => {
+    await open();
+    const list = document.getElementById(field('category').getAttribute('list'));
+    expect([...list.querySelectorAll('option')].map((o) => o.value)).toEqual(['rent', 'gifts', 'salary', 'travel']);
+  });
+});
+
+describe('what is missing is said next to the field', () => {
+  test.each([['', 'empty'], ['0', 'zero'], ['-5', 'negative'], ['abc', 'text'], ['12,5', 'a misplaced comma'], ['10000000.01', 'above the bound']])(
+    'amount %p (%s) is refused with an error linked to the field',
+    async (value) => {
+      await open();
+      await type('category', 'rent');
+      await type('amount', value);
+      await submit();
+      expect(errorOf('amount')).toBeTruthy();
+      expect(field('amount').getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(field('amount'));
+      expect(hook.saveTransaction).not.toHaveBeenCalled();
+    }
+  );
+
+  test('an empty, a zero and a huge amount each get their own message', async () => {
+    await open();
+    const messages = [];
+    for (const value of ['', '0', '10000000.01']) {
+      await type('amount', value);
+      await submit();
+      messages.push(errorOf('amount'));
+    }
+    expect(new Set(messages).size).toBe(3);
+  });
+
+  test('the upper bound and an amount with thousands separators are accepted', async () => {
+    await open();
+    await type('category', 'rent');
+    await type('amount', '10,000,000.00');
+    await submit();
+    expect(hook.saveTransaction.mock.calls[0][0].formData.amount).toBe('10000000.00');
+  });
+
+  test('an amount alone is not silently ignored: the category error shows and gets the cursor', async () => {
+    await open();
+    await type('amount', '45');
+    await submit();
+    expect(errorOf('amount')).toBeUndefined();
+    expect(errorOf('category')).toBeTruthy();
+    expect(document.activeElement).toBe(field('category'));
+    expect(hook.saveTransaction).not.toHaveBeenCalled();
+  });
+
+  test('a cleared date gets its own error', async () => {
+    await open();
+    await type('amount', '45');
+    await type('category', 'rent');
+    await type('date', '');
+    await submit();
+    expect(errorOf('date')).toBeTruthy();
+    expect(hook.saveTransaction).not.toHaveBeenCalled();
+  });
+
+  test('an error goes away as soon as its field changes, also through a chip', async () => {
+    await open();
+    await submit();
+    await type('amount', '5');
+    expect(errorOf('amount')).toBeUndefined();
+    expect(errorOf('category')).toBeTruthy();
+    await click(choice('rent'));
+    expect(errorOf('category')).toBeUndefined();
+  });
+});
+
+describe('saving', () => {
+  const fill = async () => { await type('amount', '12.5'); await type('category', 'rent'); };
+
+  test('says what was saved, and undo takes exactly that back', async () => {
+    await open();
+    await fill();
+    await submit();
+    expect(toast().textContent).toContain('12.50');
+    expect(toast().textContent).toContain('rent');
+    await click(button('ביטול'));
+    await flush();
+    expect(hook.undoAdd).toHaveBeenCalledWith(SAVED);
+    expect(toast().textContent).toContain('בוטלה');
+  });
+
+  test('a failed undo says the transaction is still there', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    hook.undoAdd.mockRejectedValue(new Error('offline'));
+    await open();
+    await fill();
+    await submit();
+    await click(button('ביטול'));
+    await flush();
+    expect(toast().textContent).toContain('הביטול נכשל');
+  });
+
+  test('"save and add another" stays open for the next one and keeps the date and the type', async () => {
+    await open();
+    await click(choice('אתמול'));
+    await fill();
+    await type('description', 'note');
+    await click(button('שמור והוסף עוד'));
+    await flush();
+    expect(hook.saveTransaction).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(['amount', 'category', 'description', 'date'].map((n) => field(n).value)).toEqual(['', '', '', yesterday]);
+    expect(checked()).toEqual([TYPE.EXPENSE, 'אתמול']);
+    expect(document.activeElement).toBe(field('amount'));
+
+    // The confirmation is inside the dialog, where it can be read and clicked while the dialog is open.
+    const status = dialog().querySelector('[role=status]');
+    expect(status.textContent).toContain('12.50');
+    await click(status.querySelector('button'));
+    await flush();
+    expect(hook.undoAdd).toHaveBeenCalledWith(SAVED);
+  });
+
+  test('pressing save twice before the first one finished saves once', async () => {
+    let finish;
+    hook.saveTransaction.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(SAVED); }));
+    await open();
+    await fill();
+    await submit();
+    await submit();
+    expect(hook.saveTransaction).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(); });
+    expect(dialog()).toBeNull();
+  });
+
+  test('a save that gets no answer explains why it is waiting, and a failure replaces the explanation', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    let fail;
+    hook.saveTransaction.mockImplementation(() => new Promise((resolve, reject) => { fail = reject; }));
+    await open();
+    await fill();
+    jest.useFakeTimers();
+    const notice = () => dialog().querySelector('[role=status]').textContent;
+    try {
+      await act(async () => { dialog().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+      expect(button('שומר…').disabled).toBe(true);
+      expect(notice()).toBe('');
+      await act(async () => { jest.advanceTimersByTime(4000); });
+      expect(notice()).toContain('כשהחיבור יחזור');
+      await act(async () => { fail(new Error('denied')); });
+      expect(notice()).toBe('');
+      expect(dialog().querySelector('[role=alert]').textContent).toContain('השמירה נכשלה');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  describe('when the dialog is closed while a slow save is on its way', () => {
+    let settle;
+    let setOpen;
+    async function saveCloseAndReopen() {
+      hook.saveTransaction.mockImplementationOnce(() => new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+      const Page = () => {
+        const [isOpen, set] = React.useState(true);
+        setOpen = set;
+        return <ToastProvider><TransactionDialog open={isOpen} onOpenChange={set} /></ToastProvider>;
+      };
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      await act(async () => { createRoot(container).render(<Page />); });
+      await fill();
+      await submit();
+      await act(async () => { setOpen(false); });
+      await act(async () => { setOpen(true); });
+      await type('amount', '99');
+    }
+
+    test('finishing it leaves the next one alone and still says what was saved', async () => {
+      await saveCloseAndReopen();
+      await act(async () => { settle.resolve(SAVED); });
+      expect(field('amount').value).toBe('99');
+      expect(toast().textContent).toContain('12.50');
+    });
+
+    test('failing it is not swallowed', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      await saveCloseAndReopen();
+      await act(async () => { settle.reject(new Error('denied')); });
+      expect(field('amount').value).toBe('99');
+      expect(dialog().querySelector('[role=alert]')).toBeNull();
+      expect(toast().textContent).toContain('לא נשמרה');
+    });
+  });
+
+  test('a failed save keeps the dialog open and the form as typed, and saving again works', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    hook.saveTransaction.mockRejectedValueOnce(new Error('offline'));
+    await open();
+    await fill();
+    await submit();
+    expect(dialog().querySelector('[role=alert]').textContent).toContain('השמירה נכשלה');
+    expect(field('amount').value).toBe('12.5');
+    expect(field('category').value).toBe('rent');
+    await submit();
+    expect(hook.saveTransaction).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeNull();
+  });
+
+  test('nothing is saved or closed when nobody is signed in', async () => {
+    hook.saveTransaction.mockResolvedValue(false);
+    await open();
+    await fill();
+    await submit();
+    expect(dialog()).not.toBeNull();
+    expect(toast().textContent).toBe('');
+  });
+});
+
+describe('editing', () => {
+  const manual = { id: 't9', type: TYPE.INCOME, date: '2025-03-05', category: 'salary', amountAgorot: 1999, description: 'bonus' };
+  const imported = { id: 't8', type: TYPE.EXPENSE, date: '2025-03-31', category: 'food', amountAgorot: 4200, merchant: 'Shop', source: SOURCE.MAX };
+
+  test('shows the stored values, including the type, and saves them back to the same transaction', async () => {
+    await open({ transaction: manual });
+    expect(['amount', 'category', 'date', 'description'].map((n) => field(n).value)).toEqual(['19.99', 'salary', '2025-03-05', 'bonus']);
+    expect(checked()).toEqual([TYPE.INCOME, 'salary']);
+    await type('amount', '20');
+    await submit();
+    expect(hook.saveTransaction).toHaveBeenCalledWith({
+      formData: { date: '2025-03-05', category: 'salary', amount: '20', description: 'bonus' },
+      type: TYPE.INCOME,
+      editTransaction: manual,
+    });
+    expect(dialog()).toBeNull();
+  });
+
+  test('clearing the description is saved, so the old text does not stay behind', async () => {
+    await open({ transaction: manual });
+    await type('description', '');
+    await submit();
+    expect(hook.saveTransaction.mock.calls[0][0].formData.description).toBe('');
+  });
+
+  test('an imported transaction shows its merchant and has no description field', async () => {
+    await open({ transaction: imported });
+    expect(dialog().textContent).toContain('Shop');
+    expect(field('description')).toBeNull();
+    await submit();
+    expect(hook.saveTransaction.mock.calls[0][0].formData).toEqual({ date: '2025-03-31', category: 'food', amount: '42' });
+  });
+
+  test('an edit offers neither "add another" nor undo', async () => {
+    await open({ transaction: manual });
+    expect(button('שמור והוסף עוד')).toBeUndefined();
+    await submit();
+    expect(toast().textContent).toBe('השינויים נשמרו');
+    expect(button('ביטול')).toBeUndefined();
+  });
+});
+
+describe('labels', () => {
+  test('every field and every group of choices has an accessible name', async () => {
+    await open();
+    for (const input of dialog().querySelectorAll('input:not([type=radio])')) {
+      expect(dialog().querySelector(`label[for="${input.id}"]`)).not.toBeNull();
+    }
+    const groups = [...dialog().querySelectorAll('[role=radiogroup]')];
+    expect(groups).toHaveLength(3);
+    for (const group of groups) expect(group.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  test('the amount opens the number keypad on phones', async () => {
+    await open();
+    expect(field('amount').getAttribute('inputmode')).toBe('decimal');
   });
 });

@@ -70,6 +70,11 @@ describe('TransactionRow card variant', () => {
     expect(c.querySelector('.font-semibold').textContent).not.toBe('');
   });
 
+  test('a manual entry is named by its description', async () => {
+    const c = await render(<TransactionRow tx={{ ...expense, merchant: undefined, description: 'Dinner' }} variant="card" {...handlers()} />);
+    expect(c.querySelector('.font-semibold').textContent).toBe('Dinner');
+  });
+
   test('edit and delete buttons call back with the transaction and its id', async () => {
     const h = handlers();
     const c = await render(<TransactionRow tx={expense} variant="card" {...h} />);

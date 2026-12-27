@@ -12,7 +12,7 @@ section wins). The user approved the direction and the decisions here.
 |---|---|
 | 1. Design tokens and shared components | done |
 | 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | done |
-| 3. Add-expense dialog, then **stop and show before/after screenshots** | next |
+| 3. Add-expense dialog, then **stop and show before/after screenshots** | done, waiting for the user's approval |
 | 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | |
 | 5. Home screen (only after the refund fix is approved) | |
 | 6. Navigation and mobile bottom bar | |
@@ -41,6 +41,10 @@ section wins). The user approved the direction and the decisions here.
   "less than usual".
 - **Undo delete** waits about 6 seconds before the real delete. It has to survive navigation and several
   deletes in a row, and totals change at once and come back on undo.
+- **The optional description** of a manual entry is saved in its own field, `description`, and never in
+  `merchant`. Free text in `merchant` would write rules to `merchantCategories` when the entry is edited (and
+  the import would follow them), and would stop a monthly entry such as rent from being recognised as a fixed
+  charge. The user approved the new field; search already read it.
 - **`originalDate`** (the purchase date) is shown and sorted by, with the year when it differs from the
   displayed month's year, and falls back to `date`.
 - **Savings suggestions** stay off the home screen until their logic is fixed; propose the fix first.
@@ -69,7 +73,41 @@ section wins). The user approved the direction and the decisions here.
   `DialogTrigger`.
 - `ConfirmDialog` is now built on the same Radix dialog: focus stays inside, Escape cancels, and the confirm
   button says "מחיקה".
-- Test hooks that changed since section 4: `.text-expense`, `.text-income` and `button.text-warning` in
+- `ui/choice.jsx` (`ChoiceGroup`) is one choice out of a few, as chips or as a segmented bar. It uses native
+  radio buttons: one Tab stop, arrow keys inside, Enter submits the form.
+- `ui/toast.jsx`: `useToast()` returns `showToast({ message, actionLabel, onAction })`. The provider is in
+  `index.js`, above the router, so a message survives navigation. Messages stack and stay for 6 seconds. Meant
+  for undo delete in step 4 as well.
+- `Button size="icon"` for icon-only buttons, and `Input inputSize="xl"` for the one field a form is about.
+
+### Adding and editing a transaction
+
+- `TransactionDialog` is self-contained: `open`, `onOpenChange` and an optional `transaction` to edit. It
+  replaced the two-step form and its state in `TransactionsPage`.
+- `MainLayout` renders the one for adding and opens it from the sidebar button, the + button in the mobile top
+  bar (moves to the bottom bar in step 6) and the N key (by physical key, so it works in the Hebrew layout).
+  `TransactionsPage` renders its own for editing.
+- Defaults: expense, today, cursor in the amount, and chips for the six most used categories of the type
+  (`frequentCategories`: manual entries rank before card charges).
+- The amount is a text field with `inputmode="decimal"`. A number field changes the amount on an arrow key and
+  silently drops mistyped characters.
+- `saveTransaction` now returns `{ id, newCategoryId }` (or `false`), and `undoAdd(saved)` removes the
+  transaction and the category that adding it created.
+- Without a connection Firestore holds the write and gives no answer, so after 4 seconds the dialog explains
+  that it is waiting.
+- `TransactionRow` names a manual entry by its description. Entries without one still say "ללא שם"; step 4
+  changes that.
+
+### Facts to remember for the next steps
+
+- Before commit `56d1c86` (2026-03-16) the importer saved no `source` and no `merchant`, and put the merchant
+  name in `category` for Isracard. A refund imported back then cannot be told apart from real income.
+- A refund does not change "left" (income and expenses are both too high by the same amount). It distorts the
+  "spent" and "income" numbers, and it makes a month without a salary look like it has income.
+
+### Test hooks
+
+- Changed since section 4: `.text-expense`, `.text-income` and `button.text-warning` in
   `TransactionRow`; `ConfirmDialog` renders in a portal, so look for it in `document`.
 
 ---

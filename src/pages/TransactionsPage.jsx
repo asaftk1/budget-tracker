@@ -21,21 +21,10 @@ import { dedupeCategories } from '../lib/categories';
 import { formatDisplayDate } from '../lib/formatDate';
 import { groupTransactionsByDate, groupTransactionsByDay } from '../lib/summaries';
 import { EMPTY_FILTERS, filterTransactions, hasActiveFilter } from '../lib/filterTransactions';
-import { SOURCE } from '../constants';
+import { SAVE_FAILED_MESSAGE, SOURCE } from '../constants';
 import { devLog } from '../lib/devLog';
 import { buildImportReport } from '../lib/importReport';
 import { checkImportFile, IMPORT_FILE_ERRORS } from '../lib/importFile';
-import { amountError, formatMoney, getAgorot, fromAgorot, MAX_AMOUNT_AGOROT } from '../lib/money';
-
-// Form messages for amountError() codes.
-const AMOUNT_MESSAGES = {
-  required: 'יש להזין סכום',
-  invalid: 'הסכום חייב להיות מספר גדול מאפס',
-  'too-large': `הסכום גבוה מדי (מקסימום ${formatMoney(MAX_AMOUNT_AGOROT, { fractionDigits: 0 })})`,
-};
-
-// Shown inside the open dialog after a failed write, which keeps what was typed.
-const SAVE_FAILED_MESSAGE = 'השמירה נכשלה. בדוק/י את החיבור ונסה/י שוב.';
 
 dayjs.locale('he');
 
@@ -45,18 +34,12 @@ export default function TransactionsPage() {
     categories,
     loading,
     error: loadError,
-    saveTransaction,
     deleteTransaction,
     updateTransactionCategory,
   } = useTransactions();
   // One entry per category in the suggestion lists (existing duplicates are not deleted).
   const categoryOptions = useMemo(() => dedupeCategories(categories), [categories]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [step, setStep] = useState(0);
-  const [type, setType] = useState('');
-  const [formData, setFormData] = useState({ date: '', category: '', amount: '' });
-  const [amountErrorCode, setAmountErrorCode] = useState(null);
-  // Search filters (see lib/filterTransactions). Separate from formData, which belongs to the add form.
+  // Search filters (see lib/filterTransactions).
   const [search, setSearch] = useState(EMPTY_FILTERS);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   // Outcome of the last import, shown in the import dialog: { tone, lines } or null.
@@ -72,8 +55,7 @@ export default function TransactionsPage() {
   const [missingCatValue, setMissingCatValue] = useState('');
   const [missingCatError, setMissingCatError] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
-  // Hebrew messages for failed writes. saveError shows inside the open dialog; deleteError above the table.
-  const [saveError, setSaveError] = useState('');
+  // Hebrew message for a failed delete, shown above the table.
   const [deleteError, setDeleteError] = useState('');
 
   // What the table shows, grouped by day. An active search covers all months and ignores the
@@ -246,56 +228,6 @@ export default function TransactionsPage() {
     reader.readAsBinaryString(selectedFile);
   };
 
-  const handleChange = (e) => {
-    if (e.target.name === 'amount') setAmountErrorCode(null);
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
-  };
-
-  const handleTransactionDialogOpenChange = (open) => {
-    setIsOpen(open);
-    setStep(0);
-    setEditTransaction(null);
-    setAmountErrorCode(null);
-    setSaveError('');
-    if (!open) {
-      setFormData({ date: '', category: '', amount: '' });
-      setType('');
-    }
-  };
-
-  const handleSelectType = (selectedType) => {
-    setType(selectedType);
-    setStep(1);
-  };
-
-  const handleSave = async () => {
-    const invalidAmount = amountError(formData.amount);
-    if (invalidAmount) {
-      setAmountErrorCode(invalidAmount);
-      return;
-    }
-    if (!formData.date || !formData.category || !type) return;
-
-    // A failed write keeps the dialog open and the form as typed, so nothing is lost.
-    let saved;
-    try {
-      setSaveError('');
-      saved = await saveTransaction({ formData, type, editTransaction });
-    } catch (e) {
-      console.error('Failed to save transaction', e);
-      setSaveError(SAVE_FAILED_MESSAGE);
-      return;
-    }
-    if (!saved) return;
-
-    setFormData({ date: '', category: '', amount: '' });
-    setAmountErrorCode(null);
-    setType('');
-    setEditTransaction(null);
-    setStep(0);
-    setIsOpen(false);
-  };
-
   const handleConfirmDelete = async () => {
     const id = pendingDeleteId;
     setPendingDeleteId(null);
@@ -307,20 +239,6 @@ export default function TransactionsPage() {
       console.error('Failed to delete transaction', e);
       setDeleteError('מחיקת הפעולה נכשלה. נסה/י שוב.');
     }
-  };
-
-  const handleEdit = (tx) => {
-    setEditTransaction(tx);
-    setAmountErrorCode(null);
-    setSaveError('');
-    setFormData({
-      date: tx.date,
-      category: tx.category,
-      amount: fromAgorot(getAgorot(tx)),
-    });
-    setType(tx.type);
-    setIsOpen(true);
-    setStep(1);
   };
 
   const handleOpenMissingCat = (tx) => {
@@ -405,19 +323,6 @@ export default function TransactionsPage() {
               </div>
             </DialogContent>
           </Dialog>
-
-          <TransactionDialog
-            open={isOpen}
-            onOpenChange={handleTransactionDialogOpenChange}
-            step={step}
-            formData={formData}
-            amountError={amountErrorCode ? AMOUNT_MESSAGES[amountErrorCode] : ''}
-            saveError={saveError}
-            categories={categoryOptions}
-            onChange={handleChange}
-            onSelectType={handleSelectType}
-            onSave={handleSave}
-          />
 
           <Dialog open={importDialogOpen} onOpenChange={handleImportDialogOpenChange}>
             <DialogTrigger asChild>
@@ -522,7 +427,7 @@ export default function TransactionsPage() {
                     key={tx.id}
                     tx={tx}
                     variant="card"
-                    onEdit={handleEdit}
+                    onEdit={setEditTransaction}
                     onDelete={setPendingDeleteId}
                     onMissingCategory={handleOpenMissingCat}
                   />
@@ -566,7 +471,7 @@ export default function TransactionsPage() {
                       tx={tx}
                       variant="table"
                       index={i}
-                      onEdit={handleEdit}
+                      onEdit={setEditTransaction}
                       onDelete={setPendingDeleteId}
                       onMissingCategory={handleOpenMissingCat}
                     />
@@ -578,6 +483,12 @@ export default function TransactionsPage() {
         )}
         </PageState>
       </Card>
+
+      <TransactionDialog
+        open={Boolean(editTransaction)}
+        onOpenChange={(open) => { if (!open) setEditTransaction(null); }}
+        transaction={editTransaction}
+      />
 
       {pendingDeleteId && (
         <ConfirmDialog

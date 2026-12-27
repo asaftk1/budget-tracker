@@ -1,4 +1,13 @@
-import { cleanCategoryName, categoryKey, findCategory, hasCategory, resolveCategory, dedupeCategories } from './categories';
+import {
+  cleanCategoryName,
+  categoryKey,
+  findCategory,
+  hasCategory,
+  resolveCategory,
+  dedupeCategories,
+  frequentCategories,
+} from './categories';
+import { TYPE, SOURCE } from '../constants';
 
 describe('cleanCategoryName', () => {
   test('trims and collapses inner whitespace but keeps the case', () => {
@@ -73,5 +82,34 @@ describe('dedupeCategories', () => {
     dedupeCategories(input);
     expect(input).toEqual(['a', 'A']);
     expect(dedupeCategories(undefined)).toEqual([]);
+  });
+});
+
+describe('frequentCategories', () => {
+  const tx = (category, extra = {}) => ({ type: TYPE.EXPENSE, category, ...extra });
+  const card = (category, extra) => tx(category, { source: SOURCE.MAX, ...extra });
+
+  test('the most used categories of the chosen type come first', () => {
+    const list = [tx('gifts'), tx('rent'), tx('rent'), tx('salary', { type: TYPE.INCOME })];
+    expect(frequentCategories(list, TYPE.EXPENSE)).toEqual(['rent', 'gifts']);
+    expect(frequentCategories(list, TYPE.INCOME)).toEqual(['salary']);
+  });
+
+  test('manual entries rank before card charges, which only fill the remaining places', () => {
+    const list = [card('fuel'), card('food'), card('food'), card('food'), tx('gifts'), tx('rent'), tx('rent')];
+    expect(frequentCategories(list, TYPE.EXPENSE, 3)).toEqual(['rent', 'gifts', 'food']);
+  });
+
+  test('the same category in another spelling is counted once, and blanks are left out', () => {
+    const list = [tx('Food'), tx(' food '), tx('rent'), tx(''), tx(undefined)];
+    expect(frequentCategories(list, TYPE.EXPENSE)).toEqual(['Food', 'rent']);
+  });
+
+  test('a card refund does not make its category an income category', () => {
+    expect(frequentCategories([card('clothes', { type: TYPE.INCOME })], TYPE.INCOME)).toEqual([]);
+  });
+
+  test('no transactions means no suggestions', () => {
+    expect(frequentCategories([], TYPE.EXPENSE)).toEqual([]);
   });
 });

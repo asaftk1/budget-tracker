@@ -43,6 +43,7 @@ const DialogContent = ({ className, children, onOpenAutoFocus, ...props }) => {
           "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-dialog",
           className
         )}
+        aria-describedby={undefined} // no dialog here has a description to point at
         {...props}
         {...returnFocus}
       >
@@ -67,16 +68,10 @@ const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
 ))
 DialogTitle.displayName = "DialogTitle"
 
-const DialogDescription = React.forwardRef(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description ref={ref} className={cn("text-sm text-muted-foreground", className)} {...props} />
-))
-DialogDescription.displayName = "DialogDescription"
-
 export {
   Dialog,
   DialogTrigger,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 }

@@ -17,7 +17,7 @@ export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelet
   const isIncome = tx.type === TYPE.INCOME;
   const TypeIcon = isIncome ? TrendingUp : TrendingDown;
 
-  const merchantLabel = tx.merchant || <span className="font-normal text-muted-foreground">ללא שם</span>;
+  const merchantLabel = tx.merchant || tx.description || <span className="font-normal text-muted-foreground">ללא שם</span>;
   const amount = <Money agorot={getAgorot(tx)} />;
 
   const typeBadge = (

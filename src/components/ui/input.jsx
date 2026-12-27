@@ -7,6 +7,7 @@ const SIZES = {
   sm: "h-touch px-2.5 text-base sm:h-8 sm:text-sm",
   md: "h-touch px-3 text-base sm:h-10 sm:text-sm",
   lg: "h-12 px-4 text-base",
+  xl: "h-14 px-4 text-title", // the one field a form is about
 };
 
 // invalid sets aria-invalid, and aria-invalid="true" (also set by callers directly) draws the

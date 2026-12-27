@@ -1,9 +1,10 @@
 // src/layouts/MainLayout.jsx
 import { useAuth } from '../contexts/AuthContext';
-import { LogOut, LayoutDashboard, Table, Folder, Menu, X, BarChart3, Wallet } from 'lucide-react';
+import { LogOut, LayoutDashboard, Table, Folder, Menu, Plus, X, BarChart3, Wallet } from 'lucide-react';
 import { Button } from '../components/ui/button';
+import TransactionDialog from '../components/TransactionDialog';
 import { useNavigate, NavLink } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '../lib/utils';
 
 const NAV_ITEMS = [
@@ -33,10 +34,29 @@ function Brand() {
   );
 }
 
+// The N key opens the add dialog from anywhere, unless a dialog is open or a field has the cursor.
+// It goes by the physical key, so it also works in the Hebrew keyboard layout.
+const isAddShortcut = (event) =>
+  event.code === 'KeyN'
+  && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat
+  && !event.target.closest?.('input, textarea, select, [contenteditable]')
+  && !document.querySelector('[role=dialog], [role=alertdialog]');
+
 export default function MainLayout({ children }) {
   const { user, signOutUser } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (!isAddShortcut(event)) return;
+      event.preventDefault();
+      setAddOpen(true);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const handleLogout = async () => {
     await signOutUser();
@@ -49,15 +69,20 @@ export default function MainLayout({ children }) {
       {/* Top bar with the menu button (mobile only) */}
       <div className="sticky top-0 z-40 flex items-center justify-between border-b bg-card px-4 py-3 md:hidden">
         <Brand />
-        <button
-          type="button"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          aria-label="תפריט"
-          aria-expanded={sidebarOpen}
-          className="rounded-control p-2 text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {sidebarOpen ? <X /> : <Menu />}
-        </button>
+        <div className="flex items-center gap-2">
+          <Button size="icon" aria-label="הוספת הוצאה" onClick={() => setAddOpen(true)}>
+            <Plus size={22} aria-hidden="true" />
+          </Button>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label="תפריט"
+            aria-expanded={sidebarOpen}
+            className="inline-flex size-touch items-center justify-center rounded-control text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {sidebarOpen ? <X /> : <Menu />}
+          </button>
+        </div>
       </div>
 
       {/* Sidebar: the first flex child, so it sits on the start (right) side in RTL.
@@ -70,8 +95,13 @@ export default function MainLayout({ children }) {
         )}
       >
         <div>
-          <div className="mb-8 hidden px-1 md:block">
-            <Brand />
+          <div className="hidden md:block">
+            <div className="mb-6 px-1"><Brand /></div>
+            <Button className="mb-6 w-full" aria-keyshortcuts="n" onClick={() => setAddOpen(true)}>
+              <Plus size={18} aria-hidden="true" />
+              הוספת הוצאה
+              <kbd className="rounded border border-white/40 px-1.5 font-sans text-xs font-normal" aria-hidden="true">N</kbd>
+            </Button>
           </div>
           <nav className="space-y-1" aria-label="ניווט ראשי">
             {NAV_ITEMS.map(({ to, label, Icon }) => (
@@ -99,6 +129,8 @@ export default function MainLayout({ children }) {
       <main className="min-w-0 flex-1 bg-canvas p-4 sm:p-6 lg:p-8">
         <div className="mx-auto w-full max-w-7xl">{children}</div>
       </main>
+
+      <TransactionDialog open={addOpen} onOpenChange={setAddOpen} />
     </div>
   );
 }

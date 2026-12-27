@@ -89,7 +89,8 @@ export default function useTransactions() {
   const { transactions, categories, loading, error } = useData();
 
   // Create or update a transaction from the add/edit form. Adds the category to the user's
-  // category list if it is new. Returns false when nobody is signed in (nothing is written).
+  // category list if it is new. Returns false when nobody is signed in (nothing is written),
+  // otherwise { id, newCategoryId }, where newCategoryId is set only if this save created one.
   // The caller validates the amount first; an invalid amount here throws.
   const saveTransaction = async ({ formData, type, editTransaction }) => {
     const auth = getAuth();
@@ -110,11 +111,13 @@ export default function useTransactions() {
       uid: user.uid
     };
 
+    let newCategoryId;
     if (!hasCategory(categories, formData.category)) {
-      await addDoc(collection(db, 'categories'), {
+      const created = await addDoc(collection(db, 'categories'), {
         name: cleanCategoryName(formData.category),
         uid: user.uid
       });
+      newCategoryId = created.id;
     }
 
     if (editTransaction) {
@@ -123,11 +126,18 @@ export default function useTransactions() {
       if (editTransaction.merchant && transactionData.category) {
         await saveMerchantCategory(user.uid, editTransaction.merchant, transactionData.category, null);
       }
-    } else {
-      await addDoc(collection(db, 'transactions'), transactionData);
+      return { id: editTransaction.id, newCategoryId };
     }
 
-    return true;
+    const added = await addDoc(collection(db, 'transactions'), transactionData);
+    return { id: added.id, newCategoryId };
+  };
+
+  // Take back an add: the transaction, and the category if adding it created one. saved is what
+  // saveTransaction returned.
+  const undoAdd = async ({ id, newCategoryId }) => {
+    await deleteDoc(doc(db, 'transactions', id));
+    if (newCategoryId) await deleteDoc(doc(db, 'categories', newCategoryId));
   };
 
   const deleteTransaction = (id) => deleteDoc(doc(db, 'transactions', id));
@@ -150,6 +160,7 @@ export default function useTransactions() {
     loading,
     error,
     saveTransaction,
+    undoAdd,
     deleteTransaction,
     updateTransactionCategory,
   };
