@@ -224,8 +224,9 @@ each with a test:
 ### For the Phase 3 proposals (do not build yet)
 
 - Bills that come every two months (water, electricity) are not found as recurring.
-- The other suggestion kinds need a rework before they come back. Spikes compare every pair of months in the
-  history, partial months included; big one-off charges are mostly the rent; fees go by category name only.
+- The other suggestion kinds (spikes, big one-off charges, fees) need a rework before they come back. Spikes
+  compared every pair of months in the history, partial months included; big one-off charges were mostly the rent;
+  fees went by category name only. The old code was deleted: `git show 231c5da:src/insights/useSuggestions.js`.
 - Two subscriptions with the same merchant name (Apple, Google) are two charges a month, so neither is found. The
   same goes for two fixed costs entered by hand in one category.
 - A card is known only by its company, so two cards of the same company share one "latest statement". One or two

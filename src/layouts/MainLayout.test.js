@@ -37,7 +37,7 @@ beforeEach(async () => {
 afterEach(() => act(async () => { root.unmount(); }));
 
 const dialogs = () => document.querySelectorAll('[role=dialog]').length;
-const click = (el) => act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+const click = (el) => act(async () => { el.click(); });
 const press = (init, target = document.body) => act(async () => {
   target.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyN', key: 'n', bubbles: true, cancelable: true, ...init }));
 });
