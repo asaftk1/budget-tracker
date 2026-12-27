@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import MainLayout from './MainLayout';
+import { ToastProvider, useToast } from '../components/ui/toast';
 import useTransactions from '../hooks/useTransactions';
 
 const mockNavigate = jest.fn();
@@ -18,9 +19,11 @@ jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { email: '
 jest.mock('../hooks/useTransactions', () => ({ __esModule: true, default: jest.fn() }));
 
 let root;
+let showToast;
+const Page = () => { showToast = useToast(); return <><input id="field" /><p>page</p></>; };
 const render = (pathname) => act(async () => {
   mockLocation = { pathname, key: pathname };
-  root.render(<MainLayout><input id="field" /><p>page</p></MainLayout>);
+  root.render(<ToastProvider><MainLayout><Page /></MainLayout></ToastProvider>);
 });
 
 beforeEach(async () => {
@@ -95,6 +98,23 @@ describe('the bottom bar on phones', () => {
     await click([...sheet().querySelectorAll('button')].find((b) => b.textContent.includes('התנתקות')));
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('/login');
+  });
+
+  test('signing out first does what an undo message is still holding back, but does not wait for it for ever', async () => {
+    const order = [];
+    mockSignOut.mockImplementation(async () => { order.push('signed out'); });
+    const signOut = () => click([...document.querySelectorAll('aside button')].find((b) => b.textContent.includes('התנתקות')));
+    await act(async () => { showToast({ message: 'Deleted', actionLabel: 'Undo', onAction: jest.fn(), onTimeout: async () => { order.push('deleted'); } }); });
+    await signOut();
+    expect(order).toEqual(['deleted', 'signed out']);
+
+    jest.useFakeTimers();
+    await act(async () => { showToast({ message: 'Deleted', actionLabel: 'Undo', onAction: jest.fn(), onTimeout: () => new Promise(() => {}) }); });
+    await signOut();
+    expect(order).toHaveLength(2);
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(order).toHaveLength(3);
+    jest.useRealTimers();
   });
 
   test('"more" is the current item on a page that is only found behind it', async () => {

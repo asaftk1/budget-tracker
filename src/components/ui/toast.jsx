@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isTyping } from '../../lib/utils';
 
 // Short confirmations at the bottom of the screen, above the bottom bar on phones ("saved · undo"). The provider sits above the
@@ -6,16 +6,22 @@ import { isTyping } from '../../lib/utils';
 const TOAST_MS = 6000;
 
 // Outside a provider (in component tests) showing a toast does nothing.
-const ToastContext = createContext(() => {});
+const ToastContext = createContext({ showToast: () => {}, finishToasts: async () => {} });
 
 // showToast({ message, actionLabel, onAction, onTimeout })
 //   onAction   optional button; pressing it closes the message
 //   onTimeout  runs when the message closes by itself, so "undo" and "too late" can never both happen
-export const useToast = () => useContext(ToastContext);
+export const useToast = () => useContext(ToastContext).showToast;
+
+// finishToasts() ends every message now, as if its time was over, and resolves when what they were holding
+// back (a delete that could still be undone) is done.
+export const useFinishToasts = () => useContext(ToastContext).finishToasts;
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const lastId = useRef(0);
+  const latest = useRef(toasts);
+  latest.current = toasts;
 
   const dismiss = useCallback((id) => setToasts((list) => list.filter((toast) => toast.id !== id)), []);
   const showToast = useCallback((toast) => {
@@ -27,6 +33,12 @@ export function ToastProvider({ children }) {
     }, TOAST_MS);
     setToasts((list) => [...list, { ...toast, id, timer }]);
   }, [dismiss]);
+
+  const finishToasts = useCallback(() => Promise.all(latest.current.map((toast) => {
+    clearTimeout(toast.timer);
+    dismiss(toast.id);
+    return toast.onTimeout?.();
+  })), [dismiss]);
 
   const act = useCallback((toast) => {
     clearTimeout(toast.timer);
@@ -48,8 +60,10 @@ export function ToastProvider({ children }) {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [toasts, act]);
 
+  const value = useMemo(() => ({ showToast, finishToasts }), [showToast, finishToasts]);
+
   return (
-    <ToastContext.Provider value={showToast}>
+    <ToastContext.Provider value={value}>
       {children}
       {/* Always rendered: screen readers only announce changes inside a region they already know. */}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-above-bar z-40 flex flex-col items-center gap-2 md:bottom-4">

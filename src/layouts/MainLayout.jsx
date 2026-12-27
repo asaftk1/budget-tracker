@@ -5,6 +5,7 @@ import { LogOut, LayoutDashboard, Table, Folder, Menu, Plus, BarChart3, Wallet }
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { useFinishToasts } from '../components/ui/toast';
 import TransactionDialog from '../components/TransactionDialog';
 import usePageChange from '../hooks/usePageChange';
 import { cn, isTyping } from '../lib/utils';
@@ -43,10 +44,16 @@ function Brand() {
   );
 }
 
+const SIGN_OUT_WAIT_MS = 3000;
+
 function Account() {
   const { user, signOutUser } = useAuth();
+  const finishToasts = useFinishToasts();
   const navigate = useNavigate();
   const handleLogout = async () => {
+    // A delete that can still be undone is done now: once signed out it would be refused. Without a
+    // connection there is no answer, so it is not waited for longer than this.
+    await Promise.race([finishToasts(), new Promise((resolve) => { setTimeout(resolve, SIGN_OUT_WAIT_MS); })]);
     await signOutUser();
     navigate('/login');
   };

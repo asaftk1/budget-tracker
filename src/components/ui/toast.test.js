@@ -1,9 +1,10 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ToastProvider, useToast } from './toast';
+import { ToastProvider, useFinishToasts, useToast } from './toast';
 
 let showToast;
-const Probe = () => { showToast = useToast(); return null; };
+let finishToasts;
+const Probe = () => { showToast = useToast(); finishToasts = useFinishToasts(); return null; };
 
 beforeEach(async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,6 +44,18 @@ describe('toasts', () => {
     await click(document.querySelector('[role=status] button'));
     expect(undo).toHaveBeenCalledTimes(1);
     expect(region().textContent).toBe('Second');
+  });
+
+  test('all messages can be ended early: what they held back happens once, and can be waited for', async () => {
+    const order = [];
+    const slow = () => Promise.resolve().then(() => { order.push('deleted'); });
+    await show({ message: 'First', actionLabel: 'Undo', onAction: jest.fn(), onTimeout: slow });
+    await show({ message: 'Second' });
+    await act(async () => { await finishToasts(); order.push('finished'); });
+    expect(order).toEqual(['deleted', 'finished']);
+    expect(region().textContent).toBe('');
+    await wait(7000);
+    expect(order).toHaveLength(2);
   });
 
   test('what waits for the end of the message happens then, unless the action was pressed first', async () => {
