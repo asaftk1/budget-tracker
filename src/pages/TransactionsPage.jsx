@@ -34,6 +34,9 @@ const AMOUNT_MESSAGES = {
   'too-large': `הסכום גבוה מדי (מקסימום ${formatMoney(MAX_AMOUNT_AGOROT, { fractionDigits: 0 })})`,
 };
 
+// Shown inside the open dialog after a failed write, which keeps what was typed.
+const SAVE_FAILED_MESSAGE = 'השמירה נכשלה. בדוק/י את החיבור ונסה/י שוב.';
+
 dayjs.locale('he');
 
 export default function TransactionsPage() {
@@ -67,6 +70,7 @@ export default function TransactionsPage() {
   const [missingCatOpen, setMissingCatOpen] = useState(false);
   const [missingCatTx, setMissingCatTx] = useState(null);
   const [missingCatValue, setMissingCatValue] = useState('');
+  const [missingCatError, setMissingCatError] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   // Hebrew messages for failed writes. saveError shows inside the open dialog; deleteError above the table.
   const [saveError, setSaveError] = useState('');
@@ -279,7 +283,7 @@ export default function TransactionsPage() {
       saved = await saveTransaction({ formData, type, editTransaction });
     } catch (e) {
       console.error('Failed to save transaction', e);
-      setSaveError('השמירה נכשלה. בדוק/י את החיבור ונסה/י שוב.');
+      setSaveError(SAVE_FAILED_MESSAGE);
       return;
     }
     if (!saved) return;
@@ -322,6 +326,7 @@ export default function TransactionsPage() {
   const handleOpenMissingCat = (tx) => {
     setMissingCatTx(tx);
     setMissingCatValue('');
+    setMissingCatError('');
     setMissingCatOpen(true);
   };
 
@@ -330,14 +335,16 @@ export default function TransactionsPage() {
 
     const category = missingCatValue.trim();
 
-    // proceed is false only when nobody is signed in; errors are logged and the dialog still closes.
-    let proceed = true;
+    let saved;
     try {
-      proceed = await updateTransactionCategory(missingCatTx, category);
+      setMissingCatError('');
+      saved = await updateTransactionCategory(missingCatTx, category);
     } catch (e) {
       console.error('Failed to update missing category', e);
+      setMissingCatError(SAVE_FAILED_MESSAGE);
+      return;
     }
-    if (!proceed) return;
+    if (!saved) return;
 
     setMissingCatOpen(false);
     setMissingCatTx(null);
@@ -598,6 +605,7 @@ export default function TransactionsPage() {
                 placeholder="לדוגמה: מזון וצריכה"
               />
             </div>
+            {missingCatError && <p role="alert" className="text-sm text-danger">{missingCatError}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setMissingCatOpen(false)}>בטל</Button>
               <Button onClick={handleSaveMissingCat}>שמור</Button>

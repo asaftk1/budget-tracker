@@ -157,6 +157,46 @@ describe('failed writes', () => {
     expect(document.body.querySelector('[role=alert]').textContent).toContain('מחיקת הפעולה נכשלה');
     expect(window.alert).not.toHaveBeenCalled();
   });
+
+  describe('completing a missing category', () => {
+    const categoryInput = () => document.getElementById('missingCat');
+    async function openAndType(value) {
+      hook.transactions = [{ id: 't1', date: new Date().toISOString().slice(0, 10), type: 'expense', merchant: 'Gym', amountAgorot: 100 }];
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      await act(async () => { createRoot(container).render(<TransactionsPage />); });
+      await click(document.body.querySelector('[aria-label^="לא נמצאה קטגוריה"]'));
+      await setInput(categoryInput(), value);
+    }
+    const save = async () => { await click(buttonExact('שמור')); await flush(); };
+
+    test('a failed save keeps the dialog open with the typed text and a Hebrew error', async () => {
+      hook.updateTransactionCategory.mockRejectedValue(new Error('offline'));
+      await openAndType('Sport');
+      await save();
+      expect(categoryInput().value).toBe('Sport');
+      expect(document.body.querySelector('[role=dialog] [role=alert]').textContent).toContain('השמירה נכשלה');
+    });
+
+    test('retrying after a failure saves, and the dialog closes', async () => {
+      hook.updateTransactionCategory.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(true);
+      await openAndType('Sport');
+      await save();
+      await save();
+      expect(hook.updateTransactionCategory).toHaveBeenCalledTimes(2);
+      expect(categoryInput()).toBeNull();
+    });
+
+    test('an old error is gone when the dialog is opened again', async () => {
+      hook.updateTransactionCategory.mockRejectedValue(new Error('offline'));
+      await openAndType('Sport');
+      await save();
+      await click(buttonExact('בטל'));
+      await click(document.body.querySelector('[aria-label^="לא נמצאה קטגוריה"]'));
+      expect(document.body.querySelector('[role=dialog] [role=alert]')).toBeNull();
+      expect(categoryInput().value).toBe('');
+    });
+  });
 });
 
 describe('search', () => {
