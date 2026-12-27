@@ -1,7 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 
-// Colour tokens are CSS variables holding space-separated RGB channels (see src/index.css), so
-// utilities such as bg-primary/10 work and a dark theme can later override the variables only.
+// Design tokens. Colours, radii and the responsive sizes are CSS variables in src/index.css (colours
+// hold space-separated RGB channels, so utilities such as bg-primary/10 work); this file gives them
+// their Tailwind names.
 const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
 module.exports = {
@@ -10,18 +11,32 @@ module.exports = {
     extend: {
       fontFamily: {
         // Heebo is loaded from Google Fonts in public/index.html; the rest is the fallback chain.
+        // Its digits all have the same width, so columns of amounts line up.
         sans: ["Heebo", "system-ui", "-apple-system", "'Segoe UI'", "Arial", "sans-serif"],
+      },
+      fontSize: {
+        // text-base (16/24) is the body size and text-sm (14/20) the secondary one. text-xs is the
+        // label size: 13px, because Hebrew is hard to read below that.
+        xs: ["0.8125rem", "1.125rem"],
+        section: ["1rem", { lineHeight: "1.5rem", fontWeight: "600" }],
+        title: ["1.375rem", { lineHeight: "1.75rem", fontWeight: "700" }],
+        hero: ["var(--text-hero)", { lineHeight: "var(--leading-hero)", fontWeight: "700" }],
+      },
+      spacing: {
+        card: "var(--space-card)", // 16px, 24px from sm
+        section: "var(--space-section)", // 24px, 32px from sm
+        touch: "2.75rem", // 44px: the smallest touch target on phones
       },
       colors: {
         // Names the ui/ components and tests already rely on (shadcn-style).
         primary: {
-          DEFAULT: token("primary"), // brand green, AA on white for text
+          DEFAULT: token("primary"),
           hover: token("primary-hover"),
-          soft: token("primary-soft"), // light tint for selected or subtle fills
+          soft: token("primary-soft"),
           foreground: token("primary-foreground"),
         },
-        input: token("input"), // form control borders (3:1 against the page)
-        background: token("background"), // white: field and surface backgrounds
+        input: token("input"),
+        background: token("background"),
 
         canvas: token("canvas"), // the page behind the cards
         card: token("card"),
@@ -32,14 +47,15 @@ module.exports = {
           DEFAULT: token("muted"),
           foreground: token("muted-foreground"),
         },
-        // Meaning of money and danger. Income and expense differ in hue and lightness, so they
-        // stay apart for viewers with red-green colour blindness.
-        income: token("income"),
+        income: { DEFAULT: token("income"), soft: token("income-soft") },
         expense: token("expense"),
         danger: {
           DEFAULT: token("danger"),
+          soft: token("danger-soft"),
           foreground: token("primary-foreground"),
         },
+        warning: { DEFAULT: token("warning"), soft: token("warning-soft") },
+        "de-emphasis": token("de-emphasis"),
         ring: token("ring"),
       },
       borderColor: {
@@ -49,9 +65,6 @@ module.exports = {
         control: "var(--radius-control)", // inputs and buttons
         card: "var(--radius-card)",
         dialog: "var(--radius-dialog)",
-      },
-      boxShadow: {
-        card: "0 1px 2px rgb(20 32 26 / 0.05), 0 1px 3px rgb(20 32 26 / 0.06)",
       },
     },
   },

@@ -24,7 +24,7 @@ export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelet
     <span
       className={cn(
         'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-        isIncome ? 'bg-income/10 text-income' : 'bg-expense/10 text-expense'
+        isIncome ? 'bg-income-soft text-income' : 'bg-muted text-expense'
       )}
     >
       <TypeIcon size={12} aria-hidden="true" />{tx.type}
@@ -44,7 +44,7 @@ export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelet
       <button
         type="button"
         onClick={() => onDelete(tx.id)}
-        className={cn(ICON_BUTTON, 'text-danger hover:bg-danger/10')}
+        className={cn(ICON_BUTTON, 'text-danger hover:bg-danger-soft')}
         aria-label="מחק פעולה"
       >
         <Trash2 size={16} aria-hidden="true" />
@@ -56,7 +56,7 @@ export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelet
     <button
       type="button"
       onClick={() => onMissingCategory(tx)}
-      className={cn(ICON_BUTTON, 'text-amber-600 hover:bg-amber-50')}
+      className={cn(ICON_BUTTON, 'text-warning hover:bg-warning-soft')}
       title={title}
       aria-label={title}
     >
@@ -66,7 +66,7 @@ export default function TransactionRow({ tx, variant, index = 0, onEdit, onDelet
 
   if (variant === 'card') {
     return (
-      <div className="rounded-card border bg-card p-4 shadow-card">
+      <div className="rounded-card border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 text-sm font-semibold text-foreground">{merchantLabel}</div>
           <span className="shrink-0 text-base font-semibold text-foreground">{amount}</span>

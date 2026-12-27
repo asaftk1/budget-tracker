@@ -45,8 +45,8 @@ export default function AnalyticsPage() {
   }], [totalIncome, totalExpense]);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight text-foreground">ניתוח נתונים</h1>
+    <div className="space-y-section">
+      <h1 className="text-title">ניתוח נתונים</h1>
       <PageState
         loading={loading}
         error={error}

@@ -18,12 +18,13 @@ const VARIANTS = {
   outline: { base: "border border-input text-foreground", bg: "bg-background hover:bg-muted", ownBgHover: "hover:opacity-90" },
   ghost: { base: "text-foreground", bg: "hover:bg-muted", ownBgHover: "hover:opacity-90" },
   destructive: { base: "text-white", bg: "bg-danger hover:opacity-90", ownBgHover: "hover:opacity-90" },
-  outlineDanger: { base: "border border-danger/40 text-danger", bg: "bg-background hover:bg-danger/5", ownBgHover: "hover:opacity-90" },
+  outlineDanger: { base: "border border-danger/40 text-danger", bg: "bg-background hover:bg-danger-soft", ownBgHover: "hover:opacity-90" },
 };
 
+// On phones every size is at least a 44px touch target.
 const SIZES = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
+  sm: "h-touch px-3 text-sm sm:h-8",
+  md: "h-touch px-4 text-sm sm:h-10",
   lg: "h-12 px-6 text-base",
 };
 

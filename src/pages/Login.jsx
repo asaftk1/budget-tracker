@@ -66,13 +66,13 @@ export default function Login() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-sm rounded-card border bg-card p-6 shadow-card sm:p-8">
+      <div className="w-full max-w-sm rounded-card border bg-card p-6 sm:p-8">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <span className="flex size-12 items-center justify-center rounded-card bg-primary text-white" aria-hidden="true">
             <Wallet size={24} />
           </span>
           <p className="text-sm font-medium text-muted-foreground">מעקב תקציב</p>
-          <h1 className="text-2xl font-bold leading-tight text-foreground">
+          <h1 className="text-title">
             {mode === "login" ? "התחברות למערכת" : "הרשמה למערכת"}
           </h1>
         </div>

@@ -1,5 +1,72 @@
 # Handoff: visual redesign of Budget Tracker
 
+## 0. Phase 2: UX improvements (current work, read this first)
+
+Started 2026-12-27 on branch `redesign-phase-2`, on top of the finished visual redesign (sections 1 to 8
+below, which describe the state **before** that redesign; where they disagree with this section, this
+section wins). The user approved the direction and the decisions here.
+
+### Status
+
+| Step | State |
+|---|---|
+| 1. Design tokens and shared components | done |
+| 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | next |
+| 3. Add-expense dialog, then **stop and show before/after screenshots** | |
+| 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | |
+| 5. Home screen (only after the refund fix is approved) | |
+| 6. Navigation and mobile bottom bar | |
+| 7. Import dialog, categories, analytics, login, polish | |
+
+### Rules for this phase
+
+- One commit per step on the branch. **No merge, push or deploy.**
+- **Emulators only; never write to the real Firebase project.** `src/firebase.js` points at the real one, so
+  browser checks run from a copy of the repo outside it, whose `src/firebase.js` uses a demo project with
+  `connectAuthEmulator` and `connectFirestoreEmulator`. Use ports other than 8185, which `npm run test:rules`
+  needs. Build with `BUILD_PATH=<somewhere else>` so the user's `build/` folder, which is what they deploy,
+  keeps its last build.
+- No new dependencies and no schema changes without asking.
+- After each step: `CI=true npm test`, `npm run test:rules`, `CI=true npm run build`, and a browser check at
+  1280px and 375px. Update this section at the end of each step.
+- Reply to the user in Hebrew. Code and comments in English.
+
+### Decisions
+
+- **Colour means money.** Ink blue for actions and navigation, green only for income and what is left, red
+  only for overspending and delete. Expenses are plain ink with a minus sign.
+- **"Left" is this month's income minus this month's expenses.** With no income recorded this month, show the
+  amount spent and an "add income" action, never a zero or negative "left". When a card statement is missing,
+  mark the number itself as partial. The 3-month average is a neutral reference: never say a partial month is
+  "less than usual".
+- **Undo delete** waits about 6 seconds before the real delete. It has to survive navigation and several
+  deletes in a row, and totals change at once and come back on undo.
+- **`originalDate`** (the purchase date) is shown and sorted by, with the year when it differs from the
+  displayed month's year, and falls back to `date`.
+- **Savings suggestions** stay off the home screen until their logic is fixed; propose the fix first.
+- **Refunds counted as income**: propose a fix that also covers saved transactions and wait for approval
+  before building the home screen.
+- **Max category names** wait for Phase 3, together with merging categories. The timezone issue in
+  `summaries.js` stays as it is.
+
+### Design tokens and shared components
+
+- `src/index.css` holds the values (colours, radii, card and section spacing, hero size) and
+  `tailwind.config.js` names them: `text-title`, `text-section`, `text-hero`, `text-xs` (the 13px label size),
+  `p-card`, `space-y-section`, `size-touch`/`h-touch` (44px), `bg-income-soft`, `bg-danger-soft`,
+  `text-warning`, `bg-warning-soft`, `bg-de-emphasis`. `src/tokens.test.js` fails if a pair drops below AA.
+- `CHART_COLORS` in `src/constants.js` repeats the token values, because charts need plain hex.
+- `Button` and `Input` are at least 44px high on phones in every size.
+- `DialogContent` is a bottom sheet on phones and a centred panel from `sm` up, with one width for all
+  dialogs. It returns focus to whatever opened it (`useReturnFocus`); Radix alone only does that for a
+  `DialogTrigger`.
+- `ConfirmDialog` is now built on the same Radix dialog: focus stays inside, Escape cancels, and the confirm
+  button says "מחיקה".
+- Test hooks that changed since section 4: `.text-expense`, `.text-income` and `button.text-warning` in
+  `TransactionRow`; `ConfirmDialog` renders in a portal, so look for it in `document`.
+
+---
+
 Written for a new Claude Code session. Facts were checked against the repo at commit `d2b3ca5`
 ("Replace xlsx 0.18.5 with SheetJS 0.20.3 from cdn.sheetjs.com (F15)"). If `git log` shows newer
 commits, re-check anything you rely on.

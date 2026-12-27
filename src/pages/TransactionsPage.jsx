@@ -347,15 +347,15 @@ export default function TransactionsPage() {
   const days = Object.keys(groupedByDate);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">כל הפעולות</h1>
+        <h1 className="text-title">כל הפעולות</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="outline"><Search size={18} aria-hidden="true" />חיפוש</Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[400px]">
+            <DialogContent>
               <DialogHeader>
                 <DialogTitle>חיפוש פעולות</DialogTitle>
               </DialogHeader>
@@ -460,8 +460,8 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      <Card className="p-4 sm:p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+      <Card className="p-card">
+        <h2 className="mb-4 flex items-center gap-2 text-section">
           <Table size={20} className="text-muted-foreground" aria-hidden="true" />
           טבלת פעולות
         </h2>
@@ -581,7 +581,7 @@ export default function TransactionsPage() {
       )}
 
       <Dialog open={missingCatOpen} onOpenChange={setMissingCatOpen}>
-        <DialogContent className="sm:max-w-[380px]">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>לא נמצאה קטגוריה במפה</DialogTitle>
           </DialogHeader>

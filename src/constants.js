@@ -15,11 +15,12 @@ export const CHART_COLORS = {
   // Colour-blind-safe categorical palette (Okabe-Ito based). Neighbouring slices differ in hue
   // and in lightness; the grouped "other" slice has its own grey below.
   palette: ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#7A5195', '#44505C'],
-  income: '#0f766e', // teal, matches the income token
-  expense: '#c2410c', // vermilion, matches the expense token
-  other: '#9ca3af',
-  axis: '#4b5563', // axis labels
-  grid: '#e4e7e2', // grid lines
+  // The same values as the tokens in index.css (income, expense, de-emphasis, muted-foreground, border).
+  income: '#15724a',
+  expense: '#18211c',
+  other: '#8c928c',
+  axis: '#5a615c', // axis labels
+  grid: '#e2e2da', // grid lines
 };
 
 // Column and row positions in the credit-card statement exports (zero-based).

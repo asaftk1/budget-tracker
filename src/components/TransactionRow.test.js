@@ -54,7 +54,7 @@ describe('TransactionRow card variant', () => {
     const h = handlers();
     const c = await render(<TransactionRow tx={income} variant="card" {...h} />);
     expect(c.textContent).toContain('—');
-    const missing = c.querySelector('button.text-amber-600');
+    const missing = c.querySelector('button.text-warning');
     expect(missing).not.toBeNull();
     await click(missing);
     expect(h.onMissingCategory).toHaveBeenCalledWith(income);
@@ -62,7 +62,7 @@ describe('TransactionRow card variant', () => {
 
   test('a categorised transaction has no missing-category button', async () => {
     const c = await render(<TransactionRow tx={expense} variant="card" {...handlers()} />);
-    expect(c.querySelector('button.text-amber-600')).toBeNull();
+    expect(c.querySelector('button.text-warning')).toBeNull();
   });
 
   test('a transaction without a merchant shows a placeholder name', async () => {
@@ -114,8 +114,8 @@ describe('TransactionRow table variant', () => {
   test('missing-category button and actions work in the table too', async () => {
     const h = handlers();
     const c = await render(<TransactionRow tx={income} variant="table" {...h} />, asTable);
-    await click(c.querySelector('button.text-amber-600'));
-    const [edit, del] = c.querySelectorAll('button[aria-label]:not(.text-amber-600)');
+    await click(c.querySelector('button.text-warning'));
+    const [edit, del] = c.querySelectorAll('button[aria-label]:not(.text-warning)');
     await click(edit);
     await click(del);
     expect(h.onMissingCategory).toHaveBeenCalledWith(income);

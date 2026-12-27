@@ -2,39 +2,71 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design tokens (direction A, light theme). Colours are RGB channels so Tailwind can add alpha.
-   A dark theme can be added later by redefining these variables under a selector; no component
-   needs to change. */
+/* Design tokens ("ledger" direction, light theme). Colours are RGB channels so Tailwind can add
+   alpha. Colour carries meaning: blue is for actions, green only for income and what is left, red
+   only for overspending and delete, and an expense is plain ink with a minus sign.
+   src/tokens.test.js checks the contrast of every pair the UI uses. */
 @layer base {
   :root {
     color-scheme: light;
 
-    --canvas: 246 247 245; /* #f6f7f5 page background */
+    --canvas: 245 245 240; /* #f5f5f0 page background, "paper" */
     --background: 255 255 255; /* #ffffff field and surface background */
     --card: 255 255 255;
-    --card-foreground: 20 32 26;
-    --foreground: 20 32 26; /* #14201a body text */
-    --muted: 238 241 236; /* #eef1ec subtle fills */
-    --muted-foreground: 75 85 99; /* #4b5563 secondary text, 7:1 on white */
-    --border: 228 231 226; /* #e4e7e2 hairlines */
-    --input: 124 135 127; /* #7c877f control borders, 3.7:1 on white */
+    --card-foreground: var(--foreground);
+    --foreground: 24 33 28; /* #18211c ink */
+    --muted: 238 238 232; /* #eeeee8 subtle fills */
+    --muted-foreground: 90 97 92; /* #5a615c secondary text */
+    --border: 226 226 218; /* #e2e2da hairlines */
+    --input: 128 134 127; /* #80867f control borders */
 
-    --primary: 21 128 61; /* #15803d, 5.0:1 on white */
-    --primary-hover: 22 101 52; /* #166534 */
-    --primary-soft: 240 253 244; /* #f0fdf4 */
+    --primary: 45 70 166; /* #2d46a6 ink blue: actions, navigation, focus */
+    --primary-hover: 35 58 139; /* #233a8b */
+    --primary-soft: 237 240 250; /* #edf0fa selected and quiet fills */
     --primary-foreground: 255 255 255;
+    --ring: var(--primary);
 
-    --income: 15 118 110; /* #0f766e teal, 5.5:1 on white */
-    --expense: 194 65 12; /* #c2410c vermilion, 5.2:1 on white */
-    --danger: 185 28 28; /* #b91c1c, 6.5:1 on white */
-    --ring: 21 128 61;
+    --income: 21 114 74; /* #15724a */
+    --income-soft: 231 244 236; /* #e7f4ec */
+    --expense: var(--foreground);
+    --danger: 180 35 24; /* #b42318 */
+    --danger-soft: 253 237 236; /* #fdedec */
+    --warning: 164 80 11; /* #a4500b something is missing: a statement, a category */
+    --warning-soft: 253 243 225; /* #fdf3e1 */
+    --de-emphasis: 140 146 140; /* #8c928c chart bars that are only context */
 
-    --radius-control: 0.625rem; /* 10px */
-    --radius-card: 1rem; /* 16px */
-    --radius-dialog: 1.25rem; /* 20px */
+    --radius-control: 0.5rem; /* 8px */
+    --radius-card: 0.75rem; /* 12px */
+    --radius-dialog: 1rem; /* 16px */
+
+    --space-card: 1rem; /* padding inside cards and dialogs */
+    --space-section: 1.5rem; /* gap between the sections of a page */
+
+    --text-hero: 2.25rem; /* the one big number on a screen: 36/40, then 44/48 */
+    --leading-hero: 2.5rem;
+  }
+
+  @screen sm {
+    :root {
+      --space-card: 1.5rem;
+      --space-section: 2rem;
+      --text-hero: 2.75rem;
+      --leading-hero: 3rem;
+    }
   }
 
   body {
     @apply bg-canvas font-sans text-foreground antialiased;
+  }
+
+  /* Covers every CSS transition and animation; charts turn their own animation off in code. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

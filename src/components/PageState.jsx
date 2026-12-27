@@ -15,7 +15,7 @@ export function StateMessage({ icon: Icon, tone = 'neutral', compact = false, ch
       <span
         className={cn(
           'flex size-12 items-center justify-center rounded-full',
-          tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-muted text-muted-foreground'
+          tone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-muted text-muted-foreground'
         )}
         aria-hidden="true"
       >
@@ -73,7 +73,7 @@ export default function PageState({ loading, error, hasData, isEmpty, emptyMessa
   return (
     <>
       {error && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-control border border-danger/30 bg-danger/5 px-3 py-2 text-sm">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-sm">
           <AlertTriangle size={16} className="shrink-0 text-danger" aria-hidden="true" />
           <p role="alert" className="text-danger">{error}</p>
           <Button size="sm" variant="outlineDanger" onClick={onRetry}>

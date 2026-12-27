@@ -35,7 +35,7 @@ export default function TransactionDialog({
       <DialogTrigger asChild>
         <Button><Plus size={18} aria-hidden="true" />הוסף פעולה</Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[400px]">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{step === 0 ? 'בחר סוג פעולה' : 'פרטי פעולה'}</DialogTitle>
         </DialogHeader>

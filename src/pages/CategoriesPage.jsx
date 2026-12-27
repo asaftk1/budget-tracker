@@ -59,10 +59,10 @@ export default function CategoriesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight text-foreground">הקטגוריות שלי</h1>
+    <div className="space-y-section">
+      <h1 className="text-title">הקטגוריות שלי</h1>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="p-card">
         <div className="flex gap-2">
           <Input
             value={newCategory}
@@ -84,7 +84,7 @@ export default function CategoriesPage() {
       >
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {categories.map(cat => (
-          <li key={cat.id} className="flex items-center justify-between gap-2 rounded-control border bg-card ps-3 pe-1 py-1 shadow-card">
+          <li key={cat.id} className="flex items-center justify-between gap-2 rounded-control border bg-card ps-3 pe-1 py-1">
             <span className="flex min-w-0 items-center gap-2 text-foreground">
               <Tag size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="truncate">{cat.name}</span>
@@ -93,7 +93,7 @@ export default function CategoriesPage() {
               type="button"
               aria-label={`מחק קטגוריה ${cat.name}`}
               onClick={() => setPendingDelete(cat)}
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-danger transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-danger transition-colors hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Trash2 size={16} aria-hidden="true" />
             </button>

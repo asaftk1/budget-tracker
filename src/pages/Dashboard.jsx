@@ -54,8 +54,8 @@ export default function Dashboard() {
     );
 
     return (
-        <div className="space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">מעקב הוצאות והכנסות</h1>
+        <div className="space-y-section">
+            <h1 className="text-title">מעקב הוצאות והכנסות</h1>
 
             <PageState
                 loading={loading}
@@ -67,7 +67,7 @@ export default function Dashboard() {
 
             {/* Balance cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Card className="p-5">
+                <Card className="p-card">
                     <div className="flex items-center gap-3">
                         <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary" aria-hidden="true">
                             <Wallet size={20} />
@@ -78,18 +78,18 @@ export default function Dashboard() {
                         <Money agorot={balance} />
                     </p>
                 </Card>
-                <Card className="p-5">
+                <Card className="p-card">
                     <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-income/10 text-income" aria-hidden="true">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-income-soft text-income" aria-hidden="true">
                             <TrendingUp size={20} />
                         </span>
                         <p className="text-sm font-medium text-muted-foreground">סה״כ הכנסות</p>
                     </div>
                     <p className="mt-3 text-3xl font-bold text-income"><Money agorot={totalIncome} /></p>
                 </Card>
-                <Card className="p-5">
+                <Card className="p-card">
                     <div className="flex items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-expense/10 text-expense" aria-hidden="true">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-muted text-expense" aria-hidden="true">
                             <TrendingDown size={20} />
                         </span>
                         <p className="text-sm font-medium text-muted-foreground">סה״כ הוצאות</p>

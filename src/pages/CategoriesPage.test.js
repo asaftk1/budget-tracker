@@ -115,7 +115,7 @@ describe('CategoriesPage failed writes', () => {
     fs.deleteDoc.mockRejectedValue(new Error('offline'));
     await renderPage();
     await act(async () => { document.body.querySelector('[aria-label^="מחק קטגוריה"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-    const confirm = [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes('אישור'));
+    const confirm = [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes('מחיקה'));
     await act(async () => { confirm.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(alertText()).toContain('מחיקת הקטגוריה נכשלה');
   });

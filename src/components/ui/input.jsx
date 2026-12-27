@@ -1,11 +1,11 @@
 import * as React from "react";
 import { cn } from '../../lib/utils';
 
-// Heights follow the Button sizes. The prop is called inputSize because the native size
-// attribute of <input> already exists.
+// Heights follow the Button sizes, and 16px text on phones keeps iOS from zooming on focus. The
+// prop is called inputSize because the native size attribute of <input> already exists.
 const SIZES = {
-  sm: "h-8 px-2.5 text-sm",
-  md: "h-10 px-3 text-base sm:text-sm", // 16px on phones keeps iOS from zooming on focus
+  sm: "h-touch px-2.5 text-base sm:h-8 sm:text-sm",
+  md: "h-touch px-3 text-base sm:h-10 sm:text-sm",
   lg: "h-12 px-4 text-base",
 };
 

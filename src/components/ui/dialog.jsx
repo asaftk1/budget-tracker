@@ -7,52 +7,63 @@ const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
 
-const DialogPortal = ({ className, ...props }) => (
-  <DialogPrimitive.Portal {...props} />
-)
-
 // Overlay and panel classes are shared with ConfirmDialog so both kinds of dialog look the same.
-export const DIALOG_OVERLAY_CLASS = "fixed inset-0 z-50 bg-black/50 backdrop-blur-sm transition-opacity"
-export const DIALOG_PANEL_CLASS = "rounded-dialog bg-card text-card-foreground p-6 shadow-xl"
+export const DIALOG_OVERLAY_CLASS = "fixed inset-0 z-50 bg-foreground/45"
+export const DIALOG_PANEL_CLASS = "fixed z-50 bg-card text-card-foreground p-card shadow-xl focus:outline-none"
 
-const DialogOverlay = ({ className, ...props }) => (
-  <DialogPrimitive.Overlay
-    className={cn(DIALOG_OVERLAY_CLASS, className)}
-    {...props}
-  />
-)
+// Radix gives focus back only to a <DialogTrigger>, but most dialogs here are opened from somewhere
+// else (a button in a row, a keyboard shortcut). Remember what had focus and return to it.
+export function useReturnFocus(onOpenAutoFocus) {
+  const openerRef = React.useRef(null)
+  return {
+    onOpenAutoFocus: (event) => {
+      openerRef.current = document.activeElement
+      onOpenAutoFocus?.(event)
+    },
+    onCloseAutoFocus: (event) => {
+      event.preventDefault()
+      openerRef.current?.focus()
+    },
+  }
+}
 
-const DialogContent = ({ className, children, ...props }) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      className={cn(
-        DIALOG_PANEL_CLASS,
-        // Centred with left-1/2 and a translate (fine in RTL). The panel keeps a margin from the
-        // screen edges and scrolls inside when it is taller than the viewport.
-        "fixed z-50 left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-        "max-h-[calc(100dvh-2rem)] overflow-y-auto",
-        className
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close
-        aria-label="סגור"
-        className="absolute end-4 top-4 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+// A sheet at the bottom of the screen on phones, where the thumb is, and a centred panel from sm up
+// (centred with left-1/2 and a translate, which is fine in RTL). It scrolls inside when it is taller
+// than the viewport.
+const DialogContent = ({ className, children, onOpenAutoFocus, ...props }) => {
+  const returnFocus = useReturnFocus(onOpenAutoFocus)
+
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay className={DIALOG_OVERLAY_CLASS} />
+      <DialogPrimitive.Content
+        className={cn(
+          DIALOG_PANEL_CLASS,
+          "inset-x-0 bottom-0 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-t-dialog",
+          "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-dialog",
+          className
+        )}
+        {...props}
+        {...returnFocus}
       >
-        <X className="h-4 w-4" />
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-)
+        {children}
+        <DialogPrimitive.Close
+          aria-label="סגור"
+          className="absolute end-2 top-2 inline-flex size-touch items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:end-4 sm:top-4 sm:size-9"
+        >
+          <X className="h-4 w-4" />
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  )
+}
 
 const DialogHeader = ({ className, ...props }) => (
   <div className={cn("flex flex-col space-y-1.5 text-start", className)} {...props} />
 )
 
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("text-lg font-semibold leading-tight", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("text-section", className)} {...props} />
 ))
 DialogTitle.displayName = "DialogTitle"
 
