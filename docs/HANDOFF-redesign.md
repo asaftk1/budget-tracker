@@ -11,8 +11,8 @@ section wins). The user approved the direction and the decisions here.
 | Step | State |
 |---|---|
 | 1. Design tokens and shared components | done |
-| 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | next |
-| 3. Add-expense dialog, then **stop and show before/after screenshots** | |
+| 2. Bugs: failed save closes the missing-category dialog; category corrections ignored for Max | done |
+| 3. Add-expense dialog, then **stop and show before/after screenshots** | next |
 | 4. Transactions list: purchase date, compact mobile rows, inline search, undo delete | |
 | 5. Home screen (only after the refund fix is approved) | |
 | 6. Navigation and mobile bottom bar | |
@@ -48,6 +48,13 @@ section wins). The user approved the direction and the decisions here.
   before building the home screen.
 - **Max category names** wait for Phase 3, together with merging categories. The timezone issue in
   `summaries.js` stays as it is.
+
+### Fixed bugs
+
+- The missing-category dialog stays open, with the typed text and a Hebrew error, when the write fails.
+- `parseMaxSheet` now receives `merchantCategoryMap`, like `parseIsracardSheet`. For Max the order is the
+  user's saved category for the merchant, then the category on the statement. (Max gets no keyword rules:
+  its own category names wait for Phase 3.) Importing the same file again no longer undoes a correction.
 
 ### Design tokens and shared components
 

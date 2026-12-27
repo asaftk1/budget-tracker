@@ -193,7 +193,7 @@ export default function TransactionsPage() {
           if (cardType === SOURCE.ISRACARD) {
             parsed = parseIsracardSheet(json, { merchantCategoryMap, onWarn });
           } else if (cardType === SOURCE.MAX) {
-            parsed = parseMaxSheet(json, { onWarn });
+            parsed = parseMaxSheet(json, { merchantCategoryMap, onWarn });
           }
 
           for (const { rowIndex, transaction } of parsed) {

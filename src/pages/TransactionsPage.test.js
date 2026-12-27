@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import TransactionsPage from './TransactionsPage';
-import useTransactions, { commitTransactions } from '../hooks/useTransactions';
+import useTransactions, { commitTransactions, loadMerchantCategoryMap } from '../hooks/useTransactions';
 import { parseMaxSheet } from '../lib/statementParsers';
 import { getAuth } from 'firebase/auth';
 import * as XLSX from 'xlsx';
@@ -334,6 +334,10 @@ describe('import result', () => {
       return parsed.rows;
     });
     commitTransactions.mockImplementation(commit);
+    await importMaxFile();
+  }
+
+  async function importMaxFile() {
     const container = document.createElement('div');
     document.body.appendChild(container);
     await act(async () => { createRoot(container).render(<TransactionsPage />); });
@@ -358,6 +362,22 @@ describe('import result', () => {
     expect(statuses()).toContain('3 פעולות יובאו');
     expect(buttonWith('סגור')).toBeTruthy();
     expect(alerts()).toBe('');
+  });
+
+  test('a Max import is written with the categories the user saved for its merchants', async () => {
+    // The real parser and the real sheet layout: columns 0 date, 1 merchant, 2 category, 5 amount, 9 charge date.
+    const row = (merchant) => ['2025-03-02', merchant, 'card category', '', '', 5, '', '', '', '2025-04-10'];
+    XLSX.utils.sheet_to_json.mockReturnValue([['h'], ['h'], ['h'], ['h'], row('Shop'), row('Other')]);
+    parseMaxSheet.mockImplementation(jest.requireActual('../lib/statementParsers').parseMaxSheet);
+    loadMerchantCategoryMap.mockResolvedValue(new Map([['shop', 'my category']]));
+    const written = [];
+    commitTransactions.mockImplementation(async (pending) => { written.push(...pending); return pending.length; });
+
+    await importMaxFile();
+    expect(written.map(({ data }) => [data.merchant, data.category])).toEqual([
+      ['Shop', 'my category'],
+      ['Other', 'card category'],
+    ]);
   });
 
   test('skipped rows are counted from the parser warnings', async () => {

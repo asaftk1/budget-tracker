@@ -3,7 +3,7 @@
 // Output is a list of { rowIndex, transaction }; rowIndex is the row's position among the
 // data rows and is used to build stable document ids. The caller adds uid and the id.
 // Hebrew strings below are statement keywords or user-facing values stored on the transaction.
-import { categorizeMerchant } from './categorize';
+import { categorizeMerchant, normalizeMerchantName } from './categorize';
 import { cleanAmount } from './amounts';
 import { toAgorot, fromAgorot } from './money';
 import { TYPE, SOURCE, IMPORT_COLUMNS } from '../constants';
@@ -137,7 +137,7 @@ export function parseIsracardSheet(json, { merchantCategoryMap, onWarn = noop } 
 // Warning codes passed to onWarn(code, detail):
 //   'max-no-posting-date'  detail: { rawChargeDate, parsedChargeDate, merchant }
 //   'invalid-amount'       detail: { merchant, rawAmount }; the row is skipped
-export function parseMaxSheet(json, { onWarn = noop } = {}) {
+export function parseMaxSheet(json, { merchantCategoryMap, onWarn = noop } = {}) {
   const cols = IMPORT_COLUMNS[SOURCE.MAX];
   const dataRows = json.slice(cols.firstDataRow);
   const results = [];
@@ -161,7 +161,9 @@ export function parseMaxSheet(json, { onWarn = noop } = {}) {
     }
 
     const merchant = String(rawMerchant).trim();
-    const category = typeof rawCategory === 'string' ? rawCategory.trim() : '';
+    // The user's own choice for this merchant wins over the category printed on the statement.
+    const category = merchantCategoryMap?.get(normalizeMerchantName(merchant))
+      || (typeof rawCategory === 'string' ? rawCategory.trim() : '');
     const amountNum = cleanAmount(rawAmount);
     const parsedChargeDate = parseExcelDate(rawChargeDate);
     const parsedOriginalDate = parseExcelDate(rawTransactionDate);

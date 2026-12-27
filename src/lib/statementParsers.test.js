@@ -213,6 +213,20 @@ describe('parseMaxSheet', () => {
     expect(rows.map((r) => [r.rowIndex, r.transaction.merchant])).toEqual([[7, 'kept']]);
   });
 
+  test('a saved merchant category wins over the one on the statement; other merchants keep theirs', () => {
+    const merchantCategoryMap = new Map([['max shop', 'my category']]);
+    const rows = parseMaxSheet(
+      [
+        ...header,
+        line('2025-03-02', ' Max Shop ', 'card category', 5, '2025-04-10'),
+        line('2025-03-03', 'Other', 'card category', 5, '2025-04-10'),
+        line('2025-03-04', 'MAX SHOP', '', 5, '2025-04-10'),
+      ],
+      { merchantCategoryMap }
+    );
+    expect(rows.map((r) => r.transaction.category)).toEqual(['my category', 'card category', 'my category']);
+  });
+
   test('a non-string category becomes an empty string', () => {
     const [row] = parseMaxSheet([...header, line('2025-03-02', 'a', 123, 5, '2025-04-10')]);
     expect(row.transaction.category).toBe('');
