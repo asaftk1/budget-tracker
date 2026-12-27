@@ -53,7 +53,7 @@ beforeEach(() => {
   fs.where.mockImplementation((...args) => ({ __where: args }));
   fs.query.mockImplementation((c, ...w) => ({ __col: c.__col, w: w.map((x) => x.__where) }));
   fs.doc.mockImplementation((db, col, id) => ({ __doc: `${col}/${id}` }));
-  fs.onSnapshot.mockImplementation((q, cb) => {
+  fs.onSnapshot.mockImplementation((q, options, cb) => {
     listeners[q.__col] = () => cb({
       docs: seed[q.__col].map((d) => ({
         id: d.id,
@@ -62,6 +62,8 @@ beforeEach(() => {
           return rest;
         },
       })),
+      metadata: { fromCache: false },
+      docChanges: () => [{}],
     });
     listeners[q.__col]();
     return () => unsubs.push(q.__col);
@@ -88,7 +90,7 @@ async function renderHook() {
   let root;
   await act(async () => {
     root = createRoot(container);
-    mockAuthUser = currentUser ? { uid: currentUser.uid } : null;
+    mockAuthUser = currentUser ? { uid: currentUser.uid, emailVerified: true } : null;
     root.render(<DataProvider><Probe /></DataProvider>);
   });
   return { result, unmount: () => act(async () => root.unmount()) };
@@ -273,7 +275,7 @@ describe('deleteTransaction', () => {
       leavePage = () => act(async () => { setOnPage(false); });
       return <><List />{onPage && <Page />}</>;
     };
-    mockAuthUser = { uid: 'u1' };
+    mockAuthUser = { uid: 'u1', emailVerified: true };
     const container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);

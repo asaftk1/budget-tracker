@@ -9,7 +9,7 @@ let existing; // the saved categories
 let transactions;
 
 jest.mock('../firebase', () => ({ db: {} }));
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
+jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1', emailVerified: true } }) }));
 // The page uses currentUser as an effect dependency, so it must be the same object on every call
 // (the real SDK guarantees that).
 jest.mock('firebase/auth', () => {
@@ -34,9 +34,9 @@ beforeEach(() => {
   transactions = [];
   fs.collection.mockImplementation((db, name) => ({ __col: name }));
   fs.query.mockImplementation((c) => ({ __col: c.__col }));
-  fs.onSnapshot.mockImplementation((q, cb) => {
+  fs.onSnapshot.mockImplementation((q, options, cb) => {
     const rows = q.__col === 'transactions' ? transactions : existing;
-    cb({ docs: rows.map(({ id, ...data }) => ({ id, data: () => ({ ...data, uid: 'u1' }) })) });
+    cb({ docs: rows.map(({ id, ...data }) => ({ id, data: () => ({ ...data, uid: 'u1' }) })), metadata: { fromCache: false } });
     return () => {};
   });
   fs.getDocs.mockImplementation(async () => ({

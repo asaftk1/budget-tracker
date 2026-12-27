@@ -64,7 +64,11 @@ section wins). The user approved the direction and the decisions here.
 
 - Opened without a connection, the app said "no transactions yet" to a user who has some: Firestore's first answer
   is then an empty list from its own memory. `DataContext` now says that there is no connection, and shows the data
-  when the server answers. (An old bug, found while checking step 6.)
+  when the server answers. (An old bug, found while checking step 6.) Each list has its own state and error, and
+  the listeners ask for metadata changes: without them Firestore reports nothing when the server confirms that a
+  list is empty, and most users who only import have no saved categories.
+- Nothing is read before the address is verified. Somebody who signed in too early used to be left with "loading
+  failed" also after verifying, until a reload.
 
 ### Design tokens and shared components
 

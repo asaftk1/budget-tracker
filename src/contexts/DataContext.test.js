@@ -13,27 +13,32 @@ jest.mock('firebase/firestore', () => ({
   onSnapshot: jest.fn(),
 }));
 
-let listeners; // [{ col, uid, next, error, cancelled }]
+let listeners; // [{ col, uid, options, next, error, cancelled }]
 let root;
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   document.body.innerHTML = '';
   listeners = [];
-  mockAuthUser = { uid: 'u1' };
+  mockAuthUser = { uid: 'u1', emailVerified: true };
   fs.collection.mockImplementation((db, name) => ({ __col: name }));
   fs.where.mockImplementation((...args) => ({ __where: args }));
   fs.query.mockImplementation((c, w) => ({ col: c.__col, uid: w.__where[2] }));
   // Listeners stay silent until a test pushes a snapshot or an error.
-  fs.onSnapshot.mockImplementation((q, next, error) => {
-    const l = { col: q.col, uid: q.uid, next, error, cancelled: false };
+  fs.onSnapshot.mockImplementation((q, options, next, error) => {
+    const l = { col: q.col, uid: q.uid, options, next, error, cancelled: false };
     listeners.push(l);
     return () => { l.cancelled = true; };
   });
 });
 
-const snap = (rows) => ({ docs: rows.map(({ id, ...rest }) => ({ id, data: () => rest })) });
-const emit = (col, rows) => act(async () => listeners.filter((l) => l.col === col && !l.cancelled).forEach((l) => l.next(snap(rows))));
+// What the SDK hands over: an answer of the server, or one from its own memory (fromCache). changes: the documents that
+// are different from the snapshot before.
+const snap = (rows, { fromCache = false, changes = rows } = {}) => ({
+  docs: rows.map(({ id, ...rest }) => ({ id, data: () => rest })), empty: rows.length === 0, metadata: { fromCache }, docChanges: () => changes,
+});
+const emit = (col, rows, how) => act(async () => listeners.filter((l) => l.col === col && !l.cancelled).forEach((l) => l.next(snap(rows, how))));
+const fromMemory = { fromCache: true };
 const fail = (col) => act(async () => listeners.filter((l) => l.col === col && !l.cancelled).forEach((l) => l.error(new Error('denied'))));
 const live = () => listeners.filter((l) => !l.cancelled).map((l) => l.col).sort();
 
@@ -94,7 +99,7 @@ describe('listeners', () => {
 
   test('signing in as someone else cancels the old listeners and opens new ones', async () => {
     await mount();
-    mockAuthUser = { uid: 'u2' };
+    mockAuthUser = { uid: 'u2', emailVerified: true };
     await rerender();
     expect(live()).toEqual(['categories', 'transactions']);
     expect(listeners.filter((l) => !l.cancelled).every((l) => l.uid === 'u2')).toBe(true);
@@ -108,6 +113,16 @@ describe('listeners', () => {
     expect(live()).toEqual([]);
   });
 
+  test('nothing is read for an address that is not verified (the rules refuse it), and it opens once it is', async () => {
+    mockAuthUser = { uid: 'u1', emailVerified: false };
+    await mount();
+    expect(listeners).toHaveLength(0);
+    mockAuthUser = { uid: 'u1', emailVerified: true };
+    await rerender();
+    expect(live()).toEqual(['categories', 'transactions']);
+    expect(latest.error).toBeNull();
+  });
+
   test('while auth is pending nothing is opened and the app is loading', async () => {
     mockAuthUser = undefined;
     await mount();
@@ -117,26 +132,44 @@ describe('listeners', () => {
 });
 
 describe('opened without a connection', () => {
-  // What Firestore reports then: an empty list from its own memory, which nobody has filled yet.
-  const emitFromMemory = (col) => act(async () => listeners.filter((l) => l.col === col && !l.cancelled)
-    .forEach((l) => l.next({ docs: [], empty: true, metadata: { fromCache: true } })));
+  // Firestore then answers with an empty list from its own memory, which nobody has filled yet.
+  const open = async () => {
+    await mount();
+    await emit('transactions', [], fromMemory);
+    await emit('categories', [], fromMemory);
+  };
 
   test('it says so, and does not take the empty answer for "no data"', async () => {
-    await mount();
-    await emitFromMemory('transactions');
-    await emitFromMemory('categories');
-    expect(latest.error).toBe(OFFLINE_MESSAGE);
-    expect(latest.loading).toBe(false);
+    await open();
+    expect(latest).toMatchObject({ error: OFFLINE_MESSAGE, loading: false });
   });
 
-  test('the data replaces the message once the server answers, with loading in between', async () => {
-    await mount();
-    await emitFromMemory('transactions');
-    await emitFromMemory('categories');
+  test('the data replaces the message only when the server has answered about both lists', async () => {
+    await open();
     await emit('categories', [{ id: 'c1', name: 'food' }]);
-    expect(latest).toMatchObject({ error: null, loading: true });
+    expect(latest.error).toBe(OFFLINE_MESSAGE);
     await emit('transactions', [{ id: 't1' }]);
-    expect(latest).toMatchObject({ error: null, loading: false, transactions: [{ id: 't1' }] });
+    expect(latest).toMatchObject({ error: null, loading: false, transactions: [{ id: 't1' }], categories: ['food'] });
+  });
+
+  test('a list that is really empty is known to be, once the server says so', async () => {
+    await open();
+    await emit('transactions', [{ id: 't1' }]);
+    // Imports never save categories, so many users have none.
+    await emit('categories', []);
+    expect(latest).toMatchObject({ error: null, loading: false, transactions: [{ id: 't1' }], categories: [] });
+  });
+
+  test('both listeners ask to be told about that: without new documents nothing is reported otherwise', async () => {
+    await mount();
+    expect(listeners.map((l) => l.options)).toEqual([{ includeMetadataChanges: true }, { includeMetadataChanges: true }]);
+  });
+
+  test('something added meanwhile is not shown as if it were everything', async () => {
+    await open();
+    await emit('transactions', [{ id: 'new' }], fromMemory);
+    await emit('categories', [{ id: 'c1', name: 'food' }], fromMemory);
+    expect(latest).toMatchObject({ error: OFFLINE_MESSAGE, transactions: [] });
   });
 
   test('a user the server knows to have no data is not offline', async () => {
@@ -150,8 +183,17 @@ describe('opened without a connection', () => {
     await mount();
     await emit('transactions', [{ id: 't1' }]);
     await emit('categories', []);
-    await emitFromMemory('transactions');
+    await emit('transactions', [], { fromCache: true, changes: [{ id: 't1' }] });
     expect(latest).toMatchObject({ error: null, transactions: [] });
+  });
+
+  test('news without any changed document (a write has reached the server) changes nothing', async () => {
+    await mount();
+    await emit('transactions', [{ id: 't1' }]);
+    await emit('categories', []);
+    const before = latest;
+    await emit('transactions', [{ id: 't1' }], { changes: [] });
+    expect(latest).toBe(before);
   });
 });
 
@@ -183,7 +225,7 @@ describe('hidden transactions (waiting for the undo time of their delete)', () =
   test('are forgotten when the user changes', async () => {
     await load();
     await act(async () => latest.setHidden('t1', true));
-    mockAuthUser = { uid: 'u2' };
+    mockAuthUser = { uid: 'u2', emailVerified: true };
     await rerender();
     await emit('transactions', [{ id: 't1' }]);
     expect(ids(latest.transactions)).toEqual(['t1']);

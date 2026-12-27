@@ -8,13 +8,13 @@ let mockDocs = [];
 
 jest.mock('../firebase', () => ({ db: {} }));
 jest.mock('firebase/auth', () => ({ getAuth: () => ({ currentUser: { uid: 'u1' } }) }));
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' } }) }));
+jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1', emailVerified: true } }) }));
 jest.mock('firebase/firestore', () => ({
   collection: () => ({}),
   where: () => ({}),
   query: () => ({}),
-  onSnapshot: (q, cb) => {
-    cb({ docs: mockDocs.map((d) => ({ id: d.id, data: () => d })) });
+  onSnapshot: (q, options, cb) => {
+    cb({ docs: mockDocs.map((d) => ({ id: d.id, data: () => d })), metadata: { fromCache: false } });
     return () => {};
   },
 }));
