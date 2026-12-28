@@ -7,6 +7,7 @@ Built with **React + Firebase**.
 
 ## ✨ Features
 - 📂 **Credit Card Import (Isracard / Max)** – automatically converts Excel statements into monthly transactions.
+- 🏷️ **Quick sorting** – choose a category once per merchant, with suggestions. It is remembered for the next imports.
 - ➕ **Manual Transactions** – add custom expenses or income.
 - 🏠 **One month at a glance** – what was spent, on what, and how much is left. It says so when a card statement is missing.
 - 📊 **Analytics** for any period: spending by category, and income against spending by month.
@@ -65,8 +66,8 @@ update `.firebaserc`. Deploy with `firebase deploy --only hosting` after `npm ru
 
 Transactions → "ייבוא קובץ אשראי", choose **Max** or **Isracard**, then upload the `.xlsx` statement
 exported from the card's website. Column positions are hard-coded for the current export formats.
-Re-importing the same file overwrites the same documents (deterministic IDs), including amounts and dates that were
-edited in the app. A newer file of the same statement in which rows moved saves those rows again. Rows with a zero or out-of-range amount are skipped.
+Importing adds only transactions that are not saved yet and never changes saved ones, so the same file, or a newer file
+of the same statement, can be imported again. Rows that were deleted in the app come back. Rows with a zero or out-of-range amount are skipped.
 Only `.xlsx` files up to 10 MB are accepted; the extension and the zip signature are checked before anything is parsed.
 
 ### Why `xlsx` is installed from cdn.sheetjs.com

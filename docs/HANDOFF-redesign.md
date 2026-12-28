@@ -201,11 +201,28 @@ each with a test:
   be written over them.
 - A file with nothing in it for the chosen card is read once more as the other card, to say "you chose Max, but this
   looks like an Isracard statement".
-- **The same file again** writes the same documents: nothing is doubled, but amounts and dates that were edited go
-  back to what the file says, and deleted rows return. Categories stay, because they are remembered by merchant.
-- **Known bug, waiting for the user's decision:** the id includes the place of the row in the file. A newer file of
-  the same statement with new rows above the old ones gives the old ones other ids, so they are saved twice. The
-  home screen asks for such a file when a statement was imported before its charge date.
+- **Only new rows are written** (the user's decision, 2026-12-28): `splitSavedRows` in `lib/savedRows.js` leaves out
+  the rows that are saved already, so an import never changes a saved transaction. A row is recognised by its id, or
+  by what it says when it moved in a newer file: card, statement month, purchase date, merchant, type and amount. They
+  are counted, so two identical purchases stay two. Rows that were deleted in the app come back.
+- **Remaining gap:** a row that moved after its amount or type was edited comes in again. Closing it needs a new field
+  with the original amount. Duplicates that older versions saved are still there.
+- Nothing is imported until the saved transactions are loaded: every row would look new.
+
+- A charge of 0 (a card fee that was waived) is left out without a warning. Other unusable amounts are reported.
+
+### Merchants without a category
+
+- Isracard shows the line of business on its site but leaves it out of the file, so its rows depend on the merchant's
+  name. (Checked against a real file, 2026-12-28.)
+- `components/CategorizeDialog.jsx` lists every merchant without a category once, the most expensive first, ten at a
+  time. It opens from a strip on the transactions page and from the result of an import. Saving
+  (`categorizeMerchants` in `useTransactions`) fills in all the transactions of the merchant that have no category,
+  never those that have one, and writes `merchantCategories` for the next imports.
+- `lib/categorySuggestions.js` makes the guesses, in this order: the same merchant, a branch of it (without the
+  city at the end: the same first two words, or one name is the beginning of the other), then keywords by line of business. These keywords are looser
+  than `RULES` in `lib/categorize.js`, so an import never applies them: the user confirms them in the dialog.
+- Not built: sorting with an AI service (merchant names would leave the app), and fetching from the Isracard site.
 
 ### Categories
 
@@ -524,9 +541,6 @@ mode. The tokens exist because `ui/` components use shadcn-style names (`border-
 
 List only. Do not work on these unless the user asks.
 
-- **Re-import overwrites manual edits.** Imported transactions have deterministic ids, so importing the
-  same file again overwrites a document the user edited by hand. A "skip existing ids" decision is
-  pending.
 - **Cleanups:** F33 (restrict the Firebase API key), F34 (move the Python files to `/ml`), F36 (README
   is out of date, for example it still says there are no tests and that the rules are not in the repo),
   F37, and old pre-F6 duplicate transactions in existing data.

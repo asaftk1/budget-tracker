@@ -33,13 +33,15 @@ describe('buildImportReport', () => {
     expect(text(r)).toContain('4 שורות דולגו');
   });
 
-  test('rows that were saved by an earlier import are told apart', () => {
-    expect(text(buildImportReport({ imported: 12, attempted: 12, existing: 5 }))).toContain('5 מהן כבר היו שמורות');
-    const again = text(buildImportReport({ imported: 12, attempted: 12, existing: 12 }));
-    expect(again).toContain('כל 12 הפעולות');
-    expect(again).toContain('כבר היו שמורות');
-    expect(again).not.toContain('יובאו');
-    expect(text(buildImportReport({ imported: 1, attempted: 1, existing: 1 }))).toContain('הפעולה שבקובץ כבר הייתה שמורה');
+  test('rows that were saved by an earlier import are told apart, and said to be left alone', () => {
+    const some = text(buildImportReport({ imported: 7, attempted: 7, existing: 5 }));
+    expect(some).toContain('7 פעולות יובאו');
+    expect(some).toContain('עוד 5 פעולות בקובץ כבר היו שמורות ונשארו כמו שהן');
+    const again = buildImportReport({ existing: 12 });
+    expect(again.tone).toBe('success');
+    expect(text(again)).toContain('כל 12 הפעולות שבקובץ כבר שמורות');
+    expect(text(again)).not.toContain('יובאו');
+    expect(text(buildImportReport({ existing: 1 }))).toContain('הפעולה שבקובץ כבר שמורה');
   });
 
   test('a partial failure says how many rows were not saved, and that trying again does not double the others', () => {

@@ -2,9 +2,9 @@ import { formatMonth } from './months';
 
 // The message shown after an import. It reports only what is counted for certain:
 //   imported       rows written to Firestore
-//   attempted      rows the importer handed to the writer
-//   existing       how many of the rows were saved before, by an earlier import of the same file
-//   months         the months ("YYYY-MM") the rows belong to, which may not be the one on the screen
+//   attempted      new rows the importer handed to the writer
+//   existing       rows that were saved before, by an earlier import. They are left as they are
+//   months         the months ("YYYY-MM") the new rows belong to, which may not be the one on the screen
 //   invalidAmount  rows the parser skipped because the amount was not valid (onWarn 'invalid-amount')
 //   emptySheets    sheets ignored because they have no data rows
 // Returns { tone: 'success' | 'info' | 'partial' | 'error', lines: [Hebrew strings] }.
@@ -19,7 +19,14 @@ export function buildImportReport({ imported = 0, attempted = 0, existing = 0, m
   const lines = [];
   let tone;
 
-  if (attempted === 0) {
+  if (attempted === 0 && existing > 0) {
+    tone = 'success';
+    lines.push(plural(
+      existing,
+      'הפעולה שבקובץ כבר שמורה. לא נוספה פעולה ולא השתנה דבר.',
+      `כל ${existing} הפעולות שבקובץ כבר שמורות. לא נוספו פעולות ולא השתנה דבר.`
+    ));
+  } else if (attempted === 0) {
     tone = 'info';
     lines.push('לא נמצאו פעולות לייבוא בקובץ.');
   } else if (imported === 0) {
@@ -29,18 +36,13 @@ export function buildImportReport({ imported = 0, attempted = 0, existing = 0, m
     tone = 'partial';
     lines.push(`הייבוא הושלם חלקית: ${importedText}, אבל ${notSaved} לא ${plural(notSaved, 'נשמרה', 'נשמרו')}.`);
     lines.push(RETRY_NOTE);
-  } else if (existing === imported) {
-    tone = 'success';
-    lines.push(plural(
-      imported,
-      'הפעולה שבקובץ כבר הייתה שמורה. היא עודכנה לפי הקובץ ולא הוכפלה.',
-      `כל ${imported} הפעולות שבקובץ כבר היו שמורות. הן עודכנו לפי הקובץ ולא הוכפלו.`
-    ));
   } else {
     tone = 'success';
     const where = months.length > 0 ? ` ל${months.map(formatMonth).join(', ')}` : '';
     lines.push(`הייבוא הסתיים: ${importedText}${where}.`);
-    if (existing > 0) lines.push(`${existing} מהן כבר ${plural(existing, 'הייתה שמורה ועודכנה', 'היו שמורות ועודכנו')} לפי הקובץ.`);
+  }
+  if (attempted > 0 && existing > 0) {
+    lines.push(plural(existing, 'עוד פעולה אחת בקובץ כבר הייתה שמורה ונשארה כמו שהיא.', `עוד ${existing} פעולות בקובץ כבר היו שמורות ונשארו כמו שהן.`));
   }
 
   if (invalidAmount > 0) {

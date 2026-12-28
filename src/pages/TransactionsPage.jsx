@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CalendarRange, CalendarX, Plus, Search, SearchX, Upload } from 'lucide-react';
+import { CalendarRange, CalendarX, Plus, Search, SearchX, Tags, Upload } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { ChoiceGroup } from '../components/ui/choice';
 import { Input } from '../components/ui/input';
 import Bidi from '../components/Bidi';
+import CategorizeDialog from '../components/CategorizeDialog';
 import DateField from '../components/DateField';
 import ImportDialog from '../components/ImportDialog';
 import Money from '../components/Money';
@@ -17,6 +18,7 @@ import { useMonth } from '../contexts/MonthContext';
 import usePageTitle from '../hooks/usePageTitle';
 import useTransactions from '../hooks/useTransactions';
 import { categoriesIn, findCategory } from '../lib/categories';
+import { merchantsToCategorize } from '../lib/categorySuggestions';
 import { EMPTY_FILTERS, filterTransactions, hasActiveFilter } from '../lib/filterTransactions';
 import { currentMonth, formatMonth } from '../lib/months';
 import { summarizeTransactions } from '../lib/summaries';
@@ -35,6 +37,8 @@ export default function TransactionsPage() {
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, category: linkState?.category ?? '' }));
   const [rangeOpen, setRangeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [categorizeOpen, setCategorizeOpen] = useState(false);
+  const uncategorized = useMemo(() => merchantsToCategorize(transactions).length, [transactions]);
   // { transaction } while the form is open; without a transaction it adds a new one.
   const [form, setForm] = useState(null);
   const edit = (transaction) => setForm({ transaction });
@@ -138,6 +142,12 @@ export default function TransactionsPage() {
           </>
         )}
       >
+        {uncategorized > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-control bg-warning-soft px-card py-2 text-sm">
+            <p>{uncategorized === 1 ? 'לבית עסק אחד אין קטגוריה' : `ל-${uncategorized} בתי עסק אין קטגוריה`}</p>
+            <Button size="sm" variant="outline" onClick={() => setCategorizeOpen(true)}><Tags size={16} aria-hidden="true" />סיווג מהיר</Button>
+          </div>
+        )}
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b px-card py-3 text-sm text-muted-foreground">
             <p>
@@ -196,7 +206,13 @@ export default function TransactionsPage() {
       </PageState>
 
       <TransactionDialog open={Boolean(form)} onOpenChange={() => setForm(null)} transaction={form?.transaction} />
-      <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        uncategorized={uncategorized}
+        onCategorize={() => { setImportOpen(false); setCategorizeOpen(true); }}
+      />
+      <CategorizeDialog open={categorizeOpen} onOpenChange={setCategorizeOpen} />
     </div>
   );
 }

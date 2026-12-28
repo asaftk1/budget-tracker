@@ -55,8 +55,8 @@ function includesWholeToken(text, token) {
   }
 }
 
-// Rules compiled once at module load: each keyword becomes a predicate on the normalised name.
-const COMPILED_RULES = RULES.map(({ keywords, category }) => ({
+// Rules are compiled once at module load: each keyword becomes a predicate on the normalised name.
+export const compileRules = (rules) => rules.map(({ keywords, category }) => ({
   category,
   matchers: keywords.map((keyword) => {
     const token = keyword.trim().toLowerCase();
@@ -65,6 +65,14 @@ const COMPILED_RULES = RULES.map(({ keywords, category }) => ({
       : (text) => text.includes(token);
   }),
 }));
+
+// The category of the first compiled rule that matches the merchant, or ''.
+export function matchRules(compiledRules, merchant) {
+  const normalized = normalizeMerchantName(merchant);
+  return compiledRules.find((rule) => rule.matchers.some((matches) => matches(normalized)))?.category ?? '';
+}
+
+const COMPILED_RULES = compileRules(RULES);
 
 // Returns a category for the merchant, or '' when nothing matches.
 // Order: the user's saved choice for this merchant first, then the built-in rules.
@@ -76,9 +84,5 @@ export function categorizeMerchant(merchant, merchantCategoryMap) {
   const saved = merchantCategoryMap?.get(normalized);
   if (saved) return saved;
 
-  for (const rule of COMPILED_RULES) {
-    if (rule.matchers.some((matches) => matches(normalized))) return rule.category;
-  }
-
-  return '';
+  return matchRules(COMPILED_RULES, merchant);
 }

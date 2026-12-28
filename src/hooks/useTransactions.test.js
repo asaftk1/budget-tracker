@@ -73,7 +73,7 @@ beforeEach(() => {
   fs.setDoc.mockResolvedValue();
   fs.deleteDoc.mockResolvedValue();
   fs.writeBatch.mockImplementation(() => {
-    const batch = { ops: [], set: jest.fn((d, data) => batch.ops.push([d.__doc, data])), commit: jest.fn().mockResolvedValue() };
+    const batch = { ops: [], set: jest.fn((d, data) => batch.ops.push([d.__doc, data])), update: jest.fn((d, data) => batch.ops.push([d.__doc, data])), commit: jest.fn().mockResolvedValue() };
     batches.push(batch);
     return batch;
   });
@@ -425,5 +425,47 @@ describe('commitTransactions', () => {
     await expect(commitTransactions(items(1200))).resolves.toBe(700);
     expect(batches).toHaveLength(3);
     expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('categorizeMerchants', () => {
+  const tx = (id, merchant, category = '') => ({ id, uid: 'u1', merchant, category, amountAgorot: 100, source: 'isracard' });
+  beforeEach(() => {
+    // doc(collection) makes a new id.
+    fs.doc.mockImplementation((parent, col, id) => ({ __doc: col ? `${col}/${id}` : `${parent.__col}/new` }));
+  });
+
+  test('goes to every transaction of the merchant that has no category, and is remembered', async () => {
+    seed.categories = [{ id: 'c1', name: 'Food' }];
+    seed.transactions = [tx('a', 'Cafe'), tx('b', ' CAFE '), tx('c', 'Cafe', 'mine'), tx('d', 'Other')];
+    const { result } = await renderHook();
+    await act(() => result.current.categorizeMerchants([{ merchant: 'Cafe', category: ' food ' }]));
+    expect(batches.map(({ ops }) => ops)).toEqual([[
+      ['merchantCategories/u1_cafe', { uid: 'u1', merchantNormalized: 'cafe', merchant: 'Cafe', category: 'Food' }],
+      ['transactions/a', { category: 'Food' }],
+      ['transactions/b', { category: 'Food' }],
+    ]]);
+    expect(batches[0].commit).toHaveBeenCalledTimes(1);
+  });
+
+  test('a new category is created once, also when several merchants get it', async () => {
+    seed.transactions = [tx('a', 'One'), tx('b', 'Two')];
+    const { result } = await renderHook();
+    await act(() => result.current.categorizeMerchants([{ merchant: 'One', category: 'Pets' }, { merchant: 'Two', category: 'pets' }]));
+    expect(batches[0].ops.filter(([path]) => path.startsWith('categories/'))).toEqual([['categories/new', { uid: 'u1', name: 'Pets' }]]);
+    expect(batches[0].ops.filter(([path]) => path.startsWith('transactions/')).map(([, data]) => data.category)).toEqual(['Pets', 'Pets']);
+  });
+
+  test('is split into batches the server accepts, and a failure is passed on', async () => {
+    seed.transactions = Array.from({ length: 700 }, (_, i) => tx(`t${i}`, 'Cafe'));
+    seed.categories = [{ id: 'c1', name: 'food' }];
+    const { result } = await renderHook();
+    await act(() => result.current.categorizeMerchants([{ merchant: 'Cafe', category: 'food' }]));
+    expect(batches.map(({ ops }) => ops.length)).toEqual([500, 201]);
+
+    fs.writeBatch.mockReturnValue({ set: jest.fn(), update: jest.fn(), commit: jest.fn().mockRejectedValue(new Error('no')) });
+    await expect(result.current.categorizeMerchants([{ merchant: 'Cafe', category: 'food' }])).rejects.toThrow('no');
+    currentUser = null;
+    await expect(result.current.categorizeMerchants([])).rejects.toThrow('signed in');
   });
 });

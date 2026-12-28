@@ -325,3 +325,19 @@ describe('labels', () => {
     }
   });
 });
+
+describe('merchants without a category', () => {
+  test('are offered for quick sorting, which is not there when everything has one', async () => {
+    const tx = { id: 'a', merchant: 'Shop', type: TYPE.EXPENSE, category: '', amountAgorot: 100, source: 'isracard', date: today };
+    hook.transactions = [tx, { ...tx, id: 'b' }];
+    await renderPage();
+    expect(document.body.textContent).toContain('לבית עסק אחד אין קטגוריה');
+    await click(buttonWith('סיווג מהיר'));
+    expect(document.querySelector('[role=dialog]').textContent).toContain('סיווג לפי בית עסק');
+
+    document.body.innerHTML = '';
+    hook.transactions = [{ ...tx, category: 'food' }];
+    await renderPage();
+    expect(buttonWith('סיווג מהיר')).toBeUndefined();
+  });
+});

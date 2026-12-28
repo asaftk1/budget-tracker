@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import * as XLSX from 'xlsx';
 import ImportDialog from './ImportDialog';
 import { ToastProvider } from './ui/toast';
 import { commitTransactions, loadMerchantCategoryMap } from '../hooks/useTransactions';
@@ -140,18 +141,59 @@ describe('importing', () => {
     expect(document.querySelector('[role=status]').textContent).toContain('2 פעולות יובאו');
   });
 
-  test('a file that was imported before is said to be', async () => {
-    commitTransactions.mockImplementation(async (pending) => { saved = pending.map(({ id }) => ({ id })); return pending.length; });
+  test('importing the same file again writes nothing, so what was edited stays', async () => {
+    commitTransactions.mockImplementation(async (pending) => {
+      saved = pending.map(({ id, data }) => ({ id, ...data, amount: 1, amountAgorot: 100 })); // edited later
+      return pending.length;
+    });
     await start();
     await show(false);
     await show(true);
     await start();
-    expect(status()).toContain('כבר היו שמורות');
+    expect(commitTransactions).toHaveBeenCalledTimes(1);
+    expect(status()).toContain('כל 2 הפעולות שבקובץ כבר שמורות');
+    expect(alertText()).toBe('');
   });
 
-  test('rows with an unusable amount are counted', async () => {
-    await start(file('max.xlsx', 'max: strings, serials, signs, floats, Hebrew, blank rows'));
-    expect(status()).toMatch(/דולג/);
+  test('only the rows that are not saved yet are written, also when the saved ones have moved', async () => {
+    await start();
+    const [[one, two]] = commitTransactions.mock.calls[0];
+    saved = [{ ...one.data, id: 'from-another-place-in-the-file' }];
+    await show(false);
+    await show(true);
+    await start();
+    expect(commitTransactions.mock.calls[1][0]).toEqual([two]);
+    expect(status()).toContain('1 פעולה יובאה לאפריל 2025');
+    expect(status()).toContain('כבר הייתה שמורה ונשארה כמו שהיא');
+  });
+
+  // A Max statement: four header rows, then the merchant, the amount and the charge date in their columns.
+  const maxRows = (...rows) => {
+    const lines = rows.map(([merchant, amount]) => ['2026-11-05', merchant, '', '', '', amount, '', '', '', '2026-12-10']);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['a'], ['b'], ['c'], ['d'], ...lines]), 'S');
+    return file('max.xlsx', XLSX.write(book, { type: 'binary', bookType: 'xlsx' }));
+  };
+
+  test('rows with an unusable amount are counted; a charge of nothing is left out without a word', async () => {
+    await start(maxRows(['Shop', 5], ['Huge', 20000000], ['Waived card fee', 0]));
+    expect(status()).toContain('1 פעולה יובאה');
+    expect(status()).toContain('1 שורה דולגה');
+  });
+
+  test('a statement with only a charge of nothing is not taken for a wrong file', async () => {
+    await start(maxRows(['Waived card fee', 0]));
+    expect(alertText()).toBe('');
+    expect(status()).toContain('לא נמצאו פעולות לייבוא');
+  });
+
+  test('goes on to the merchants without a category, when there are any', async () => {
+    const onCategorize = jest.fn();
+    await start();
+    expect(button('סיווג 2 בתי עסק')).toBeUndefined();
+    await act(async () => { root.render(<ToastProvider><ImportDialog open onOpenChange={onOpenChange} uncategorized={2} onCategorize={onCategorize} /></ToastProvider>); });
+    await click(button('סיווג 2 בתי עסק'));
+    expect(onCategorize).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -222,6 +264,16 @@ describe('when something fails', () => {
     expect(alertText()).toContain('אין חיבור לשרת');
     expect(commitTransactions).not.toHaveBeenCalled();
     expect(button('ייבוא').disabled).toBe(false);
+  });
+
+  test.each([['are still loading', { loading: true }], ['could not be loaded', { error: 'failed' }]])('nothing is imported while the saved transactions %s', async (name, state) => {
+    useData.mockReturnValue({ getTransactions: () => [], ...state });
+    await show(true);
+    await chooseCard('Max');
+    await chooseFile(maxFile());
+    await importNow();
+    expect(alertText()).toContain('עדיין לא נטענו');
+    expect(commitTransactions).not.toHaveBeenCalled();
   });
 
   test('nobody is signed in any more', async () => {

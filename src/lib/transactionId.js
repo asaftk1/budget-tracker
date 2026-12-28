@@ -16,8 +16,8 @@ function cyrb53(str, seed = 0) {
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 }
 
-// Same inputs always give the same id, so re-importing a file overwrites the same
-// documents instead of creating duplicates.
+// Same inputs always give the same id, so the rows of a file that was imported before are recognised
+// (see splitSavedRows).
 // - uid is part of the hash so two users importing identical rows never share a document.
 // - rowKey must be unique per row within a file (for example "<sheet name>#<row index>").
 // Two independent 53-bit hashes are concatenated to make accidental collisions negligible.

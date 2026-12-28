@@ -8,9 +8,8 @@ const PARSERS = { [SOURCE.ISRACARD]: parseIsracardSheet, [SOURCE.MAX]: parseMaxS
 // The rows of a card statement, from every sheet of the workbook, ready to be written:
 //   pending      [{ id, data }]; data carries the uid, as firestore.rules requires
 //   emptySheets  how many sheets had no rows
-// The id is made of what the row says and of its place in the file, so importing the same file again writes
-// the same documents again. Known gap: when rows move in a newer file of the same statement (new ones above
-// the old), the old ones get other ids and are saved twice.
+// The id is made of what the row says and of its place in the file, so a row that moves in a newer
+// file of the same statement gets another id. splitSavedRows tells which rows are saved already.
 export function readStatement(workbook, { source, uid, merchantCategoryMap, onWarn }) {
   const pending = [];
   let emptySheets = 0;

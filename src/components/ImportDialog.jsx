@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAuth } from 'firebase/auth';
-import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
+import { FileSpreadsheet, Loader2, Tags, Upload } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import Bidi from './Bidi';
 import { Button } from './ui/button';
@@ -12,6 +12,7 @@ import { loadMerchantCategoryMap, commitTransactions } from '../hooks/useTransac
 import { checkImportFile, readAsBinary, IMPORT_FILE_ERRORS } from '../lib/importFile';
 import { buildImportReport } from '../lib/importReport';
 import { readStatement } from '../lib/importStatement';
+import { splitSavedRows } from '../lib/savedRows';
 import { monthOf } from '../lib/transactions';
 import { cn } from '../lib/utils';
 import { SOURCE, SOURCE_LABELS } from '../constants';
@@ -24,19 +25,21 @@ const SLOW_MESSAGE = 'עדיין אין תשובה מהשרת. הפעולות י
 
 // Import a credit-card statement: choose the card and the file, see what happened. It starts over every
 // time it is opened.
-export default function ImportDialog({ open, onOpenChange }) {
+//   uncategorized   how many merchants have no category now
+//   onCategorize()  go on to give them one
+export default function ImportDialog({ open, onOpenChange, uncategorized = 0, onCategorize }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader><DialogTitle>ייבוא קובץ אשראי</DialogTitle></DialogHeader>
-        <ImportForm onDone={() => onOpenChange(false)} />
+        <ImportForm onDone={() => onOpenChange(false)} uncategorized={uncategorized} onCategorize={onCategorize} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function ImportForm({ onDone }) {
-  const { getTransactions } = useData();
+function ImportForm({ onDone, uncategorized, onCategorize }) {
+  const { getTransactions, loading, error: dataError } = useData();
   const showToast = useToast();
   const formRef = useRef(null);
   const [card, setCard] = useState('');
@@ -47,6 +50,7 @@ function ImportForm({ onDone }) {
   const [result, setResult] = useState(null); // see buildImportReport
   const busy = Boolean(progress);
   const failed = result?.tone === 'partial' || result?.tone === 'error';
+  const canCategorize = result && !failed && uncategorized > 0;
 
   useEffect(() => {
     if (!saving) return undefined;
@@ -74,6 +78,9 @@ function ImportForm({ onDone }) {
     const user = getAuth().currentUser;
     if (!user) return { problem: 'צריך להתחבר שוב כדי לייבא.' };
 
+    // Without the saved transactions every row would look new, and be written over what was edited.
+    if (loading || dataError) return { problem: 'הפעולות השמורות עדיין לא נטענו, ולכן הקובץ לא יובא. כדאי לבדוק את החיבור ולנסות שוב.' };
+
     let merchantCategoryMap;
     try {
       merchantCategoryMap = await loadMerchantCategoryMap(user.uid);
@@ -84,16 +91,21 @@ function ImportForm({ onDone }) {
 
     let statement;
     let invalidAmount = 0;
+    let zeroAmount = 0; // nothing was charged, such as a card fee that was waived: not worth a message
     try {
       const workbook = XLSX.read(await readAsBinary(file), { type: 'binary' });
       const options = { uid: user.uid, merchantCategoryMap };
-      const onWarn = (code) => {
+      const onWarn = (code, detail) => {
+        if (code === 'invalid-amount' && detail.rawAmount === 0) {
+          zeroAmount += 1;
+          return;
+        }
         console.warn('Import:', code);
         if (code === 'invalid-amount') invalidAmount += 1;
       };
       statement = readStatement(workbook, { ...options, source: card, onWarn });
 
-      if (statement.pending.length === 0 && invalidAmount === 0) {
+      if (statement.pending.length === 0 && invalidAmount === 0 && zeroAmount === 0) {
         const other = CARDS.find(({ value }) => value !== card);
         const isOther = readStatement(workbook, { ...options, source: other.value }).pending.length > 0;
         return {
@@ -108,13 +120,15 @@ function ImportForm({ onDone }) {
     }
 
     const { pending, emptySheets } = statement;
-    setProgress(`שומר ${pending.length === 1 ? 'פעולה אחת' : `${pending.length} פעולות`}…`);
-    setSaving(true);
-    const saved = new Set(getTransactions().map(({ id }) => id));
-    const existing = pending.filter(({ id }) => saved.has(id)).length;
-    const months = [...new Set(pending.map(({ data }) => monthOf(data)))].sort();
-    const imported = await commitTransactions(pending);
-    return { report: buildImportReport({ imported, attempted: pending.length, existing, months, invalidAmount, emptySheets }) };
+    const { fresh, existing } = splitSavedRows(pending, getTransactions());
+    const months = [...new Set(fresh.map(({ data }) => monthOf(data)))].sort();
+    let imported = 0;
+    if (fresh.length > 0) {
+      setProgress(`שומר ${fresh.length === 1 ? 'פעולה אחת' : `${fresh.length} פעולות`}…`);
+      setSaving(true);
+      imported = await commitTransactions(fresh);
+    }
+    return { report: buildImportReport({ imported, attempted: fresh.length, existing, months, invalidAmount, emptySheets }) };
   };
 
   const handleSubmit = async (event) => {
@@ -160,7 +174,12 @@ function ImportForm({ onDone }) {
           </Button>
         )}
         {failed && <Button type="button" className="flex-1" onClick={() => setResult(null)}>ניסיון נוסף</Button>}
-        {result && <Button type="button" variant={failed ? 'outline' : 'default'} className="flex-1" autoFocus={!failed} onClick={onDone}>סגור</Button>}
+        {canCategorize && (
+          <Button type="button" className="flex-1" onClick={onCategorize}>
+            <Tags size={18} aria-hidden="true" />סיווג {uncategorized === 1 ? 'בית עסק אחד' : `${uncategorized} בתי עסק`}
+          </Button>
+        )}
+        {result && <Button type="button" variant={failed || canCategorize ? 'outline' : 'default'} className="flex-1" autoFocus={!failed} onClick={onDone}>סגור</Button>}
       </div>
     </form>
   );
