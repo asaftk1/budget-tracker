@@ -4,6 +4,11 @@ import AnalyticsPage from './AnalyticsPage';
 import { useData } from '../contexts/DataContext';
 import { TYPE } from '../constants';
 
+// jsdom drops a colour that is made of a CSS variable, so the chart colours are plain ones here.
+jest.mock('../constants', () => ({
+  ...jest.requireActual('../constants'),
+  CHART_COLORS: { palette: ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006'], other: '#888888', grid: '#eeeeee' },
+}));
 jest.mock('../contexts/DataContext', () => ({ useData: jest.fn() }));
 jest.mock('recharts', () => {
   const Passthrough = ({ children }) => <div>{children}</div>;

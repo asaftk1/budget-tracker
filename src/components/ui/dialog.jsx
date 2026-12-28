@@ -8,7 +8,7 @@ const Dialog = DialogPrimitive.Root
 const DialogTrigger = DialogPrimitive.Trigger
 
 // Overlay and panel classes are shared with ConfirmDialog so both kinds of dialog look the same.
-export const DIALOG_OVERLAY_CLASS = "fixed inset-0 z-50 bg-foreground/45"
+export const DIALOG_OVERLAY_CLASS = "fixed inset-0 z-50 bg-black/50"
 export const DIALOG_PANEL_CLASS = "fixed z-50 bg-card text-card-foreground p-card shadow-xl focus:outline-none"
 
 // Radix gives focus back only to a <DialogTrigger>, but most dialogs here are opened from somewhere

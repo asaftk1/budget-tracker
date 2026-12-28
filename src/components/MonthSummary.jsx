@@ -28,14 +28,14 @@ export default function MonthSummary({ month, today, overview, onAddIncome, onIm
           </p>
           <p className="flex flex-wrap items-baseline gap-x-2">
             {partial && !inCredit && <span className="text-section">לפחות</span>}
-            <Money agorot={Math.abs(spent)} fractionDigits={0} className="text-hero" />
+            <Money agorot={Math.abs(spent)} fractionDigits={0} className={cn('text-hero', !inCredit && 'text-expense')} />
             {partial && <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning">חלקי</span>}
           </p>
         </div>
 
         {income > 0 ? (
           <div>
-            <p className="text-sm text-muted-foreground">מתוך הכנסות של <Money agorot={income} fractionDigits={0} /></p>
+            <p className="text-sm text-muted-foreground">מתוך הכנסות של <Money agorot={income} fractionDigits={0} className="font-semibold text-income" /></p>
             {left >= 0 ? (
               <p className="text-title text-income">נשארו {partial && 'עד '}<Money agorot={left} fractionDigits={0} /></p>
             ) : (
@@ -59,7 +59,7 @@ export default function MonthSummary({ month, today, overview, onAddIncome, onIm
           aria-label={`ההוצאות הן ${Math.round(share)} אחוז מההכנסות`}
           className="mt-4 h-2.5 overflow-hidden rounded-full bg-muted"
         >
-          <div className={cn('h-full rounded-full', left < 0 ? 'bg-danger' : 'bg-primary')} style={{ width: `${share}%` }} />
+          <div className="h-full rounded-full bg-expense" style={{ width: `${share}%` }} />
         </div>
       )}
 

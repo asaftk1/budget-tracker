@@ -53,7 +53,7 @@ function Group({ title, charges }) {
                 {previousAgorot !== null && <> · המחיר היה <Money agorot={previousAgorot} /></>}
               </p>
             </div>
-            <Money agorot={agorot} className="shrink-0 font-semibold" />
+            <Money agorot={agorot} className="shrink-0 font-semibold text-expense" />
           </li>
         ))}
       </ul>

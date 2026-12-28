@@ -152,7 +152,7 @@ export default function TransactionsPage() {
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b px-card py-3 text-sm text-muted-foreground">
             <p>
               {rows.length === 1 ? 'פעולה אחת' : `${rows.length} פעולות`}
-              {' · '}הוצאות <Money agorot={totals.totalExpense} fractionDigits={0} className="font-semibold text-foreground" />
+              {' · '}הוצאות <Money agorot={totals.totalExpense} fractionDigits={0} className="font-semibold text-expense" />
               {' · '}הכנסות <Money agorot={totals.totalIncome} fractionDigits={0} className="font-semibold text-income" />
             </p>
             <div className="flex items-center gap-3">

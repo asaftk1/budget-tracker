@@ -2,10 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design tokens ("ledger" direction, light theme). Colours are RGB channels so Tailwind can add
-   alpha. Colour carries meaning: blue is for actions, green only for income and what is left, red
-   only for overspending and delete, and an expense is plain ink with a minus sign.
-   src/tokens.test.js checks the contrast of every pair the UI uses. */
+/* Design tokens ("ledger" direction). Colours are RGB channels so Tailwind can add alpha. Money has two
+   colours: an expense is red, income and what is left are blue. Actions are a darker ink blue. Refunds and
+   breakdowns stay in ink. The sign or a label always says the same as the colour.
+   The dark theme (data-theme on <html>, set by src/lib/theme.js) replaces only the colours.
+   src/tokens.test.js checks the contrast of every pair the UI uses, in both themes. */
 @layer base {
   :root {
     color-scheme: light;
@@ -26,13 +27,23 @@
     --primary-foreground: 255 255 255;
     --ring: var(--primary);
 
-    --income: 21 114 74; /* #15724a */
-    --expense: var(--foreground);
+    --income: 2 104 190; /* #0268be */
+    --expense: 192 38 45; /* #c0262d */
     --danger: 180 35 24; /* #b42318 */
     --danger-soft: 253 237 236; /* #fdedec */
     --warning: 164 80 11; /* #a4500b something is missing: a statement, a category */
     --warning-soft: 253 243 225; /* #fdf3e1 */
     --de-emphasis: 140 146 140; /* #8c928c chart bars that are only context */
+
+    /* Categories in charts. Any two can sit side by side, so every pair, the grey above included, was checked to
+       stay apart also for colour-blind readers, and each has 3:1 against the card. None is red or blue: those
+       mean expenses and income. */
+    --chart-1: 232 114 28; /* #e8721c */
+    --chart-2: 111 91 33; /* #6f5b21 */
+    --chart-3: 23 104 125; /* #17687d */
+    --chart-4: 68 5 155; /* #44059b */
+    --chart-5: 191 90 214; /* #bf5ad6 */
+    --chart-6: 94 41 59; /* #5e293b */
 
     --radius-control: 0.5rem; /* 8px */
     --radius-card: 0.75rem; /* 12px */
@@ -43,6 +54,39 @@
 
     --text-hero: 2.25rem; /* the one big number on a screen: 36/40, then 44/48 */
     --leading-hero: 2.5rem;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --canvas: 17 20 19;
+    --background: 32 37 34;
+    --card: 26 30 28;
+    --foreground: 232 236 232;
+    --muted: 42 48 44;
+    --muted-foreground: 166 174 168;
+    --border: 54 61 56;
+    --input: 118 127 121;
+
+    --primary: 150 170 248;
+    --primary-hover: 174 190 250;
+    --primary-soft: 38 46 78;
+    --primary-foreground: 16 20 36; /* dark text, because the buttons are light here */
+
+    --income: 104 180 255;
+    --expense: 255 128 124;
+    --danger: 255 144 124;
+    --danger-soft: 64 30 26;
+    --warning: 242 182 92;
+    --warning-soft: 58 43 18;
+    --de-emphasis: 128 136 130;
+
+    --chart-1: 171 240 81; /* #abf051 */
+    --chart-2: 173 153 7; /* #ad9907 */
+    --chart-3: 155 228 252; /* #9be4fc */
+    --chart-4: 118 93 207; /* #765dcf */
+    --chart-5: 231 129 254; /* #e781fe */
+    --chart-6: 131 193 160; /* #83c1a0 */
   }
 
   @screen sm {

@@ -69,14 +69,14 @@ export function ToastProvider({ children }) {
           would be hidden from them while a dialog is open; what has aria-live is not. */}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-above-bar z-40 flex flex-col items-center gap-2 md:bottom-4">
         {toasts.map((toast) => (
-          <div key={toast.id} className="pointer-events-auto flex min-h-touch max-w-full items-center gap-4 rounded-control bg-foreground px-4 text-sm text-white shadow-lg">
+          <div key={toast.id} className="pointer-events-auto flex min-h-touch max-w-full items-center gap-4 rounded-control bg-foreground px-4 text-sm text-background shadow-lg">
             <span className="min-w-0 py-2">{toast.message}</span>
             {toast.onAction && (
               <button
                 type="button"
                 aria-keyshortcuts="Control+Z"
                 onClick={() => act(toast)}
-                className="-me-2 h-touch shrink-0 rounded-control px-2 font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="-me-2 h-touch shrink-0 rounded-control px-2 font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background"
               >
                 {toast.actionLabel}
               </button>

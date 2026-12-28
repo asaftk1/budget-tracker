@@ -13,6 +13,7 @@ Built with **React + Firebase**.
 - 📊 **Analytics** for any period: spending by category, and income against spending by month.
 - 🔁 **Recurring Charges** – subscriptions that could be cancelled, apart from fixed costs such as rent.
 - 🔎 **Search & Filter** by text, date and category.
+- 🌙 **Dark mode** – light, dark, or like the device.
 - 🔐 **User Authentication** via Firebase Auth.
 
 ---

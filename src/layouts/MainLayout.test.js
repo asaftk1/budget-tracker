@@ -130,3 +130,10 @@ test('the first stop of the Tab key skips the navigation and goes to the content
   await click(skip);
   expect(document.activeElement).toBe(document.querySelector('main'));
 });
+
+test('the theme can be chosen in the sidebar', async () => {
+  const dark = [...document.querySelectorAll('[aria-label="מצב תצוגה"] label')].find((label) => label.textContent === 'כהה');
+  await click(dark.querySelector('input'));
+  expect(dark.querySelector('input').checked).toBe(true);
+  expect(document.documentElement.dataset.theme).toBe('dark');
+});

@@ -33,7 +33,7 @@ export default function CategoryBars({ spent, credited }) {
               </span>
             </span>
             <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-border" aria-hidden="true">
-              <span className="block h-full rounded-full bg-primary" style={{ width: `${(value / spent[0].value) * 100}%` }} />
+              <span className="block h-full rounded-full bg-expense" style={{ width: `${(value / spent[0].value) * 100}%` }} />
             </span>
           </Link>
         </li>

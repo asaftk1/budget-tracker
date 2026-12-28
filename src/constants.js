@@ -14,14 +14,11 @@ export const UNCATEGORIZED = 'לא מסווג';
 // Shown next to the form after a failed write. The form keeps what was typed.
 export const SAVE_FAILED_MESSAGE = 'השמירה נכשלה. בדוק/י את החיבור ונסה/י שוב.';
 
-// Chart colours, as hex because the chart library needs it.
+// Colours for charts. The values, and what they were checked for, are in index.css: they differ by theme.
 export const CHART_COLORS = {
-  // For categories (see lib/categoryColors). Any two can sit side by side, so every pair, the grey included,
-  // was checked to stay apart also for colour-blind readers, and each has 3:1 against white. There is no
-  // green and no red among them: those mean income and overspending.
-  palette: ['#e4762c', '#815c0a', '#3a81f6', '#4638b6', '#c252bb', '#8d1c5f'],
-  other: '#8c928c', // the categories without a colour; the de-emphasis token
-  grid: '#e2e2da', // lines; the border token
+  palette: [1, 2, 3, 4, 5, 6].map((n) => `rgb(var(--chart-${n}))`), // for categories, see lib/categoryColors
+  other: 'rgb(var(--de-emphasis))', // the categories without a colour
+  grid: 'rgb(var(--border))',
 };
 
 // Column and row positions in the credit-card statement exports (zero-based).

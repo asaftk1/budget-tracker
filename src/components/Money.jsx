@@ -22,7 +22,7 @@ export default function Money({ agorot, prefix = '', fractionDigits, className, 
   );
 }
 
-// The amount of a transaction with its sign. An expense is plain ink with a minus and income is green with
+// The amount of a transaction with its sign. An expense is red with a minus and income is blue with
 // a plus. A refund has a plus too, but it is not income, so it stays ink.
 export function TransactionAmount({ tx, className }) {
   const credit = tx.type === TYPE.INCOME;
@@ -30,7 +30,7 @@ export function TransactionAmount({ tx, className }) {
     <Money
       agorot={getAgorot(tx)}
       prefix={credit ? '+' : '−'}
-      className={cn(credit && !isRefund(tx) && 'text-income', className)}
+      className={cn(credit ? !isRefund(tx) && 'text-income' : 'text-expense', className)}
     />
   );
 }

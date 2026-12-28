@@ -33,8 +33,13 @@ section wins). The user approved the direction and the decisions here.
 
 ### Decisions
 
-- **Colour means money.** Ink blue for actions and navigation, green only for income and what is left, red
-  only for overspending and delete. Expenses are plain ink with a minus sign.
+- **Colour means money** (changed by the user, 2026-12-28): expenses are red (`expense`), income and what is left are
+  blue (`income`), and actions are a darker ink blue (`primary`). Refunds and the amounts inside a breakdown stay in
+  ink. A sign, a label or an icon always says the same as the colour. Bars of spending are red too.
+- **Dark theme** (the user's request, 2026-12-28): light, dark or like the device, chosen above the sign-out button and
+  kept on the device (`lib/theme.js`, `components/ThemeChoice.jsx`). Light until a choice is made. A script in
+  `public/index.html` applies it before the first paint. Every colour token has a dark value in `src/index.css`, so
+  use tokens and never `text-white` or hex: buttons have dark text on a light fill there (`text-primary-foreground`).
 - **"Left" is this month's income minus this month's expenses.** With no income recorded this month, show the
   amount spent and an "add income" action, never a zero or negative "left". When a card statement is missing,
   mark the number itself as partial. The 3-month average is a neutral reference: never say a partial month is
@@ -76,8 +81,7 @@ section wins). The user approved the direction and the decisions here.
   `tailwind.config.js` names them: `text-title`, `text-section`, `text-hero`, `text-xs` (the 13px label size),
   `p-card`, `space-y-section`, `size-touch`/`h-touch` (44px), `bg-danger-soft`,
   `text-warning`, `bg-warning-soft`, `bg-de-emphasis`. `src/tokens.test.js` fails if a pair drops below AA.
-- `CHART_COLORS` in `src/constants.js` has the category colours and repeats two token values, because the chart
-  library needs plain hex.
+- `CHART_COLORS` in `src/constants.js` points at the `--chart-*` tokens, which differ by theme.
 - `Button` and `Input` are at least 44px high on phones in every size.
 - `DialogContent` is a bottom sheet on phones and a centred panel from `sm` up, with one width for all
   dialogs. It returns focus to whatever opened it (`useReturnFocus`); Radix alone only does that for a
@@ -237,7 +241,8 @@ each with a test:
 - **Colours** (`lib/categoryColors.js`): the six biggest categories of all time have one each and the rest are grey.
   It never looks at the chosen period, and it goes by the name, so categories that change places keep theirs. A
   category that enters the biggest six takes the colour that became free. Every pair of the six and the grey was checked
-  for colour-blind readers. There is no green or red among them, because those mean income and overspending.
+  for colour-blind readers. None is red or blue, because those mean expenses
+  and income.
 - `MonthlyTotals` writes the name and the amount of every bar, so nothing needs hovering. The ring has no animation.
   A month without any transaction is listed when its card statement is missing, and then the totals say they are
   partial.

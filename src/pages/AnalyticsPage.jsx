@@ -77,8 +77,8 @@ export default function AnalyticsPage() {
           <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-5">
             <Card className="p-card lg:col-span-5">
               <dl className="flex flex-wrap gap-x-10 gap-y-3">
-                <Figure label={totalExpense < 0 ? 'זיכוי נטו' : 'הוצאות'} agorot={Math.abs(totalExpense)} />
-                <Figure label="הכנסות" agorot={totalIncome} />
+                <Figure label={totalExpense < 0 ? 'זיכוי נטו' : 'הוצאות'} agorot={Math.abs(totalExpense)} className={totalExpense >= 0 && 'text-expense'} />
+                <Figure label="הכנסות" agorot={totalIncome} className="text-income" />
                 {/* Without income there is nothing to say about what is left. */}
                 {totalIncome > 0 && (left < 0
                   ? <Figure label="חריגה" agorot={-left} className="text-danger" />

@@ -26,7 +26,7 @@ export default function SpendingByMonth({ months, chosen, onChoose }) {
             className="group flex min-w-0 flex-1 flex-col items-center rounded-control px-0.5 pb-1 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="relative mt-6 w-full max-w-16 flex-1 border-b">
-              <span className={cn('absolute inset-x-1 bottom-0 rounded-t', isChosen ? 'bg-primary' : 'bg-de-emphasis')} style={{ height }} />
+              <span className={cn('absolute inset-x-1 bottom-0 rounded-t', isChosen ? 'bg-expense' : 'bg-de-emphasis')} style={{ height }} />
               {/* The shekel sign is in the title of the card: with it the numbers do not fit on a phone. */}
               <span dir="ltr" className={cn('absolute inset-x-0 whitespace-nowrap pb-1 text-center tabular-nums', isChosen ? 'font-semibold' : 'text-muted-foreground')} style={{ bottom: height }}>
                 {spent < 0 && '+'}{whole(Math.abs(spent)).replace(/\s*₪/, '')}

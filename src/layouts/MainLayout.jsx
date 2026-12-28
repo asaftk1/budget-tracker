@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { useFinishToasts } from '../components/ui/toast';
+import ThemeChoice from '../components/ThemeChoice';
 import TransactionDialog from '../components/TransactionDialog';
 import usePageChange from '../hooks/usePageChange';
 import { cn, isTyping } from '../lib/utils';
@@ -36,7 +37,7 @@ function NavLinks({ items, onNavigate }) {
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex size-9 items-center justify-center rounded-control bg-primary text-white" aria-hidden="true">
+      <span className="flex size-9 items-center justify-center rounded-control bg-primary text-primary-foreground" aria-hidden="true">
         <Wallet size={18} />
       </span>
       <span className="text-lg font-bold text-foreground">מעקב תקציב</span>
@@ -63,6 +64,7 @@ function Account() {
       <p className="mb-3 truncate px-1 text-xs text-muted-foreground" title={user?.email}>
         <bdi>{user?.email}</bdi>
       </p>
+      <ThemeChoice className="mb-3" />
       <Button variant="outlineDanger" className="w-full" onClick={handleLogout}>
         <LogOut size={16} className="rtl:-scale-x-100" aria-hidden="true" />
         התנתקות
@@ -149,7 +151,7 @@ export default function MainLayout({ children }) {
       <a
         href="#content"
         onClick={(event) => { event.preventDefault(); mainRef.current.focus(); }}
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-primary focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-primary focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       >
         דילוג לתוכן
       </a>
@@ -164,7 +166,7 @@ export default function MainLayout({ children }) {
           <Button className="mb-6 w-full" aria-keyshortcuts="n" onClick={openAdd}>
             <Plus size={18} aria-hidden="true" />
             הוספת הוצאה
-            <kbd className="rounded border border-white/40 px-1.5 font-sans text-xs font-normal" aria-hidden="true">N</kbd>
+            <kbd className="rounded border border-primary-foreground/40 px-1.5 font-sans text-xs font-normal" aria-hidden="true">N</kbd>
           </Button>
           <nav className="space-y-1" aria-label="ניווט ראשי">
             <NavLinks items={[HOME, TRANSACTIONS, CATEGORIES, ANALYTICS]} />

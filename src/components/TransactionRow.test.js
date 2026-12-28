@@ -59,6 +59,7 @@ describe.each(VARIANTS)('TransactionRow, %s', (variant) => {
     const expense = await render(variant, imported);
     expect(text(expense)).toContain('−12.50 ₪');
     expect(expense.querySelector('.text-income')).toBeNull();
+    expect(expense.querySelector('.text-expense')).not.toBeNull();
     const income = await render(variant, salary);
     expect(text(income)).toContain('+1,000.00 ₪');
     expect(plain(income.querySelector('.text-income').textContent)).toBe('+1,000.00 ₪');
@@ -68,7 +69,7 @@ describe.each(VARIANTS)('TransactionRow, %s', (variant) => {
     const c = await render(variant, { ...imported, type: TYPE.INCOME });
     expect(text(c)).toContain('זיכוי');
     expect(text(c)).toContain('+12.50 ₪');
-    expect(c.querySelector('.text-income')).toBeNull();
+    expect(c.querySelector('.text-income, .text-expense')).toBeNull();
   });
 
   test('a manual entry is named by its description, or by its category when it has none', async () => {

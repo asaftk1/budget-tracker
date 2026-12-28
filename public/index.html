@@ -31,6 +31,15 @@
       work correctly both with client-side routing and a non-root public URL.
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
+    <!-- Before the first paint, so a dark screen does not flash white. src/lib/theme.js goes on from here. -->
+    <script>
+      try {
+        var theme = localStorage.getItem("theme");
+        if (theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {}
+    </script>
     <title>מעקב תקציב</title>
   </head>
   <body>

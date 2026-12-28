@@ -11,11 +11,11 @@ describe('constants', () => {
     expect(SOURCE).toEqual({ ISRACARD: 'isracard', MAX: 'max' });
   });
 
-  test('the chart colours are distinct hex values, the grey of the rest included', () => {
+  test('the chart colours are distinct tokens, the grey of the rest included', () => {
     const colours = [...CHART_COLORS.palette, CHART_COLORS.other];
     expect(new Set(colours).size).toBe(7);
     for (const colour of colours) {
-      expect(colour).toMatch(/^#[0-9a-fA-F]{6}$/);
+      expect(colour).toMatch(/^rgb\(var\(--[\w-]+\)\)$/);
     }
   });
 

@@ -6,6 +6,11 @@ import { CHART_COLORS } from '../constants';
 let mockSlices;
 let mockPieProps;
 let mockFills;
+// jsdom drops a colour that is made of a CSS variable, so the chart colours are plain ones here.
+jest.mock('../constants', () => ({
+  ...jest.requireActual('../constants'),
+  CHART_COLORS: { palette: ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006'], other: '#888888', grid: '#eeeeee' },
+}));
 jest.mock('recharts', () => {
   const Passthrough = ({ children }) => <div>{children}</div>;
   const Pie = ({ data, children, ...props }) => { mockSlices = data; mockPieProps = props; mockFills = []; return <div>{children}</div>; };

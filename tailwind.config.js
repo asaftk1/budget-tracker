@@ -63,6 +63,9 @@ module.exports = {
       borderColor: {
         DEFAULT: token("border"), // the colour of a plain `border` class
       },
+      ringOffsetColor: {
+        DEFAULT: "rgb(var(--card))", // the gap between a field and its focus ring; white unless told otherwise
+      },
       borderRadius: {
         control: "var(--radius-control)", // inputs and buttons
         card: "var(--radius-card)",

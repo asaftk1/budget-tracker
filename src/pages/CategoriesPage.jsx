@@ -15,6 +15,7 @@ import { useData } from '../contexts/DataContext';
 import usePageTitle from '../hooks/usePageTitle';
 import { categoryKey, cleanCategoryName, hasCategory } from '../lib/categories';
 import { categoryTotals } from '../lib/summaries';
+import { cn } from '../lib/utils';
 
 // Every category that has transactions, with its total, whether it was typed here or came with a card
 // statement. Saved categories without transactions come apart. Only those can be deleted: a category goes on
@@ -98,9 +99,9 @@ export default function CategoriesPage() {
         emptyMessage="אין עדיין קטגוריות. הן נוספות לבד עם הפעולות, ואפשר גם להוסיף אחת כאן למעלה."
       >
         <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
-          <CategoryGroup title="הוצאות" note="סך הכול מכל החודשים, אחרי זיכויים" rows={spending} />
+          <CategoryGroup title="הוצאות" note="סך הכול מכל החודשים, אחרי זיכויים" rows={spending} color="text-expense" />
           <div className="space-y-4 sm:space-y-6">
-            <CategoryGroup title="הכנסות" note="סך הכול מכל החודשים" rows={income} />
+            <CategoryGroup title="הכנסות" note="סך הכול מכל החודשים" rows={income} color="text-income" />
             {unused.length > 0 && (
               <Card className="overflow-hidden">
                 <CardHeader>
@@ -142,7 +143,7 @@ export default function CategoriesPage() {
 }
 
 // rows: what categoryTotals returns for spending or for income
-function CategoryGroup({ title, note, rows }) {
+function CategoryGroup({ title, note, rows, color }) {
   if (rows.length === 0) return null;
   return (
     <Card className="overflow-hidden">
@@ -160,7 +161,7 @@ function CategoryGroup({ title, note, rows }) {
             {agorot < 0 ? (
               <span className="shrink-0 text-sm text-muted-foreground">זיכוי נטו <Money agorot={-agorot} prefix="+" fractionDigits={0} className="min-w-[5.5rem] text-end" /></span>
             ) : (
-              <Money agorot={agorot} fractionDigits={0} className="min-w-[5.5rem] shrink-0 text-end font-semibold" />
+              <Money agorot={agorot} fractionDigits={0} className={cn('min-w-[5.5rem] shrink-0 text-end font-semibold', color)} />
             )}
           </li>
         ))}

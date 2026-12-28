@@ -37,19 +37,20 @@ export default function ExpenseBreakdown({ expensesByCategory, total, colors }) 
         <div className="relative mx-auto h-56 w-56 shrink-0 xl:mx-0" dir="ltr" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie data={slices} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="100%" stroke="#ffffff" strokeWidth={2} isAnimationActive={false}>
+              <Pie data={slices} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="100%" stroke="rgb(var(--card))" strokeWidth={2} isAnimationActive={false}>
                 {slices.map(({ name, color }) => <Cell key={name} fill={color} />)}
               </Pie>
               <Tooltip
                 formatter={(value, name, props) => [`${displayMoney(value, { fractionDigits: 0 })} · ${formatShare(value, whole)}`, props.payload.name]}
-                contentStyle={{ direction: 'rtl', borderRadius: 12, borderColor: CHART_COLORS.grid }}
+                contentStyle={{ direction: 'rtl', borderRadius: 12, borderColor: CHART_COLORS.grid, backgroundColor: 'rgb(var(--card))' }}
+                itemStyle={{ color: 'rgb(var(--foreground))' }}
                 isAnimationActive={false}
               />
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-xs text-muted-foreground">סה״כ הוצאות</span>
-            <Money agorot={total} fractionDigits={0} className="text-lg font-bold text-foreground" />
+            <Money agorot={total} fractionDigits={0} className="text-lg font-bold text-expense" />
           </div>
         </div>
       )}

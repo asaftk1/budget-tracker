@@ -13,7 +13,7 @@ describe('Button', () => {
   test('a plain button gets the primary background so its white text is readable', async () => {
     const b = await render(<Button>go</Button>);
     expect(b.className).toContain('bg-primary');
-    expect(b.className).toContain('text-white');
+    expect(b.className).toContain('text-primary-foreground');
   });
 
   test('an explicit background class replaces the primary one (no class conflict)', async () => {
@@ -75,13 +75,13 @@ describe('Button', () => {
     const s = await render(<Button variant="secondary">x</Button>);
     expect(d.className).toContain('bg-danger');
     expect(s.className).toContain('bg-primary-soft');
-    expect(s.className).not.toContain('text-white');
+    expect(s.className).not.toContain('text-primary-foreground');
   });
 
   test('the outlineDanger variant has a danger border and text on a light background', async () => {
     const b = await render(<Button variant="outlineDanger">out</Button>);
     expect(b.className).toContain('text-danger');
     expect(b.className).toContain('bg-background');
-    expect(b.className).not.toContain('text-white');
+    expect(b.className).not.toContain('text-primary-foreground');
   });
 });
