@@ -62,6 +62,7 @@ export default function TransactionsPage() {
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
     setRangeOpen(false);
+    document.querySelector('main')?.focus(); // the button that was pressed is gone
   };
 
   return (

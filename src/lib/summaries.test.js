@@ -70,6 +70,11 @@ describe('summarizeTransactions', () => {
     expect(result.totalIncome).toBe(999);
   });
 
+  test('case and spaces do not make another category: it goes by the first spelling, like in the list and on the categories page', () => {
+    const items = [['Food', 100], ['food ', 50], ['FOOD', 5], ['rent', 1]].map(([category, amountAgorot]) => ({ type: TYPE.EXPENSE, category, amountAgorot }));
+    expect(summarizeTransactions(items).expensesByCategory).toEqual({ Food: 155, rent: 1 });
+  });
+
   test('a bad date still counts toward the totals', () => {
     const items = [{ type: TYPE.EXPENSE, amountAgorot: 100, date: 'garbage' }, { type: TYPE.EXPENSE, amountAgorot: 50 }];
     expect(summarizeTransactions(items).totalExpense).toBe(150);

@@ -43,15 +43,16 @@ function ImportForm({ onDone }) {
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(''); // what the import is doing now, empty when it is not running
+  const [saving, setSaving] = useState(false); // the last part of it
   const [result, setResult] = useState(null); // see buildImportReport
   const busy = Boolean(progress);
   const failed = result?.tone === 'partial' || result?.tone === 'error';
 
   useEffect(() => {
-    if (!busy) return undefined;
+    if (!saving) return undefined;
     const timer = setTimeout(() => setProgress(SLOW_MESSAGE), SLOW_MS);
     return () => clearTimeout(timer);
-  }, [busy]);
+  }, [saving]);
 
   const chooseCard = (value) => {
     setCard(value);
@@ -73,11 +74,19 @@ function ImportForm({ onDone }) {
     const user = getAuth().currentUser;
     if (!user) return { problem: 'צריך להתחבר שוב כדי לייבא.' };
 
+    let merchantCategoryMap;
+    try {
+      merchantCategoryMap = await loadMerchantCategoryMap(user.uid);
+    } catch (e) {
+      console.error('Failed to load the saved categories of merchants', e);
+      return { problem: 'אין חיבור לשרת, ולכן הקובץ לא יובא. כדאי לבדוק את החיבור ולנסות שוב.' };
+    }
+
     let statement;
     let invalidAmount = 0;
     try {
       const workbook = XLSX.read(await readAsBinary(file), { type: 'binary' });
-      const options = { uid: user.uid, merchantCategoryMap: await loadMerchantCategoryMap(user.uid) };
+      const options = { uid: user.uid, merchantCategoryMap };
       const onWarn = (code) => {
         console.warn('Import:', code);
         if (code === 'invalid-amount') invalidAmount += 1;
@@ -100,6 +109,7 @@ function ImportForm({ onDone }) {
 
     const { pending, emptySheets } = statement;
     setProgress(`שומר ${pending.length === 1 ? 'פעולה אחת' : `${pending.length} פעולות`}…`);
+    setSaving(true);
     const saved = new Set(getTransactions().map(({ id }) => id));
     const existing = pending.filter(({ id }) => saved.has(id)).length;
     const months = [...new Set(pending.map(({ data }) => monthOf(data)))].sort();
@@ -113,6 +123,7 @@ function ImportForm({ onDone }) {
     setProgress('קורא את הקובץ…');
     const { problem, report } = await importFile();
     setProgress('');
+    setSaving(false);
     // The dialog may have been closed before the import was over. Then only say what happened.
     if (!formRef.current) showToast({ message: problem ?? report.lines[0] });
     else if (problem) setError(problem);

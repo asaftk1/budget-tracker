@@ -218,6 +218,18 @@ describe('search and filters', () => {
     expect(document.getElementById('search-text').value).toBe('');
   });
 
+  test('clearing the filters takes its own button away; the focus goes to the content and is not lost', async () => {
+    const main = document.createElement('main');
+    main.tabIndex = -1;
+    document.body.appendChild(main);
+    hook.transactions = [{ id: 'a', type: TYPE.EXPENSE, date: today, category: 'food', amountAgorot: 100 }];
+    await act(async () => { createRoot(main).render(<MonthProvider><TransactionsPage /></MonthProvider>); });
+    await setInput(document.getElementById('search-text'), 'food');
+    buttonWith('ניקוי הסינון').focus();
+    await click(buttonWith('ניקוי הסינון'));
+    expect(document.activeElement.tagName).toBe('MAIN');
+  });
+
   test('a link from the home screen opens the list on its category', async () => {
     mockLinkState = { category: 'food' };
     await renderPage();

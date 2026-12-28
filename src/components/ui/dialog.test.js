@@ -57,6 +57,18 @@ describe('DialogContent', () => {
     expect(document.activeElement.id).toBe('opener');
   });
 
+  test('when something else has taken the focus by then (a page that was opened from the dialog), it stays there', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<main tabindex="-1"></main>');
+    await render(<Page />);
+    await open();
+    // Without waiting: the dialog is gone, and the focus has not been given back yet.
+    act(() => { document.querySelector('button[aria-label="סגור"]').click(); });
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    document.querySelector('main').focus();
+    await settle();
+    expect(document.activeElement.tagName).toBe('MAIN');
+  });
+
   test('when the opener is gone by then, focus goes to the page content instead of getting lost', async () => {
     await render(<main tabIndex={-1}><Page /></main>);
     await open();

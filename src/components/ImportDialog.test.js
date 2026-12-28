@@ -214,6 +214,16 @@ describe('when something fails', () => {
     expect(commitTransactions).not.toHaveBeenCalled();
   });
 
+  test('without a connection nothing is imported: the categories the user corrected are not known', async () => {
+    loadMerchantCategoryMap.mockRejectedValue(new Error('unavailable'));
+    await chooseCard('Max');
+    await chooseFile(maxFile());
+    await importNow();
+    expect(alertText()).toContain('אין חיבור לשרת');
+    expect(commitTransactions).not.toHaveBeenCalled();
+    expect(button('ייבוא').disabled).toBe(false);
+  });
+
   test('nobody is signed in any more', async () => {
     getAuth.mockReturnValue({ currentUser: null });
     await chooseCard('Max');

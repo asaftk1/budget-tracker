@@ -21,7 +21,6 @@ jest.mock('firebase/firestore', () => ({
   where: jest.fn(),
   query: jest.fn(),
   onSnapshot: jest.fn(),
-  getDocs: jest.fn(),
   addDoc: jest.fn(),
   deleteDoc: jest.fn(),
   doc: jest.fn(),
@@ -39,9 +38,7 @@ beforeEach(() => {
     cb({ docs: rows.map(({ id, ...data }) => ({ id, data: () => ({ ...data, uid: 'u1' }) })), metadata: { fromCache: false } });
     return () => {};
   });
-  fs.getDocs.mockImplementation(async () => ({
-    docs: existing.map((d) => ({ id: d.id, data: () => ({ name: d.name, uid: 'u1' }) })),
-  }));
+
   fs.addDoc.mockResolvedValue({ id: 'new' });
   window.alert = jest.fn(); // must stay unused: errors are shown inline
 });
@@ -110,15 +107,20 @@ describe('what is listed', () => {
 });
 
 describe('adding', () => {
-  test('Enter in the field adds, once, however often it is pressed before the server answers', async () => {
-    let finish;
-    fs.addDoc.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  test('Enter in the field adds, once, however often it is pressed; the field is free at once, whatever the server does', async () => {
+    fs.addDoc.mockReturnValue(new Promise(() => {}));
     await renderPage();
     await typeAndAdd('Brand New');
     await act(async () => { document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     expect(fs.addDoc).toHaveBeenCalledTimes(1);
-    await act(async () => { finish({ id: 'new' }); });
     expect(document.querySelector('input').value).toBe('');
+    expect(document.querySelector('form button').disabled).toBe(false);
+  });
+
+  test('waits until the saved categories are known: without them a double cannot be told', async () => {
+    fs.onSnapshot.mockImplementation(() => () => {});
+    await renderPage();
+    expect(document.querySelector('form button').disabled).toBe(true);
   });
 });
 
@@ -141,7 +143,6 @@ describe('CategoriesPage uniqueness', () => {
   test('a blank name is ignored', async () => {
     await renderPage();
     await typeAndAdd('   ');
-    expect(fs.getDocs).not.toHaveBeenCalled();
     expect(fs.addDoc).not.toHaveBeenCalled();
   });
 
@@ -164,15 +165,6 @@ describe('CategoriesPage failed writes', () => {
     expect(alertText()).toContain('הוספת הקטגוריה נכשלה');
     expect(input().value).toBe('Brand New');
     expect(window.alert).not.toHaveBeenCalled();
-  });
-
-  test('a failed duplicate check also shows an error instead of throwing', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    fs.getDocs.mockRejectedValue(new Error('offline'));
-    await renderPage();
-    await typeAndAdd('Brand New');
-    expect(alertText()).toContain('הוספת הקטגוריה נכשלה');
-    expect(fs.addDoc).not.toHaveBeenCalled();
   });
 
   test('a failed delete shows a Hebrew error', async () => {

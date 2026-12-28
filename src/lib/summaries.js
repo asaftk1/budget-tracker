@@ -8,11 +8,13 @@ import { TYPE, UNCATEGORIZED } from '../constants';
 //   totalIncome, totalExpense      integer agorot
 //   expensesByCategory             { [category]: agorot }, uncategorised under UNCATEGORIZED
 // A refund is not income. It lowers the spending of the category it appears in, so the expense figures can
-// be zero or negative (bought in one month, returned in the next).
+// be zero or negative (bought in one month, returned in the next). Names that differ only in case or spaces are
+// one category, everywhere in the app.
 export function summarizeTransactions(transactions) {
   let totalIncome = 0;
   let totalExpense = 0;
   const expensesByCategory = {};
+  const spelling = new Map(); // category key -> the way it was written first
 
   for (const tx of transactions || []) {
     const { type } = tx;
@@ -26,7 +28,9 @@ export function summarizeTransactions(transactions) {
       totalIncome += agorot;
     } else {
       totalExpense += agorot;
-      const category = tx.category || UNCATEGORIZED;
+      const key = categoryKey(tx.category);
+      if (!spelling.has(key)) spelling.set(key, cleanCategoryName(tx.category) || UNCATEGORIZED);
+      const category = spelling.get(key);
       expensesByCategory[category] = (expensesByCategory[category] || 0) + agorot;
     }
   }
@@ -35,8 +39,7 @@ export function summarizeTransactions(transactions) {
 }
 
 // Every category the transactions use, biggest first: { spending, income }, each [{ name, count, agorot }].
-// Refunds lower the spending of their category, so it can be zero or in credit. Names that differ only in
-// case or spaces are one category.
+// Refunds lower the spending of their category, so it can be zero or in credit.
 export function categoryTotals(transactions) {
   const groups = { spending: new Map(), income: new Map() };
   for (const tx of transactions) {

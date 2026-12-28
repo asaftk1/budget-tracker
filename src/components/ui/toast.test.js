@@ -25,6 +25,8 @@ describe('toasts', () => {
   test('the status region is there before any message, so screen readers announce the first one', async () => {
     expect(region()).not.toBeNull();
     expect(region().textContent).toBe('');
+    // An open dialog hides everything else on the page from screen readers, except what is marked with this.
+    expect(region().getAttribute('aria-live')).toBe('polite');
     await show({ message: 'Saved' });
     expect(region().textContent).toBe('Saved');
   });

@@ -27,7 +27,6 @@
     --ring: var(--primary);
 
     --income: 21 114 74; /* #15724a */
-    --income-soft: 231 244 236; /* #e7f4ec */
     --expense: var(--foreground);
     --danger: 180 35 24; /* #b42318 */
     --danger-soft: 253 237 236; /* #fdedec */

@@ -46,20 +46,18 @@ export default function Login() {
   const changeMode = (next) => {
     clearMessages();
     setMode(next);
+    formRef.current.elements.email.focus(); // the button that was pressed may be gone
   };
 
-  // Runs a request to the server with the form locked, and shows what it refused.
+  // Runs a request to the server and shows what it refused.
   const request = async (run) => {
     clearMessages();
-    setBusy(true);
     try {
       await run();
     } catch (err) {
       setNeedsVerification(err?.code === "auth/email-not-verified");
       // A closed Google window has no message.
       setErrors({ form: authErrorMessage(err, failed) });
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -72,7 +70,7 @@ export default function Login() {
     return problems;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (busy) return;
     const problems = validate();
@@ -84,7 +82,8 @@ export default function Login() {
       return;
     }
 
-    request(async () => {
+    setBusy(true);
+    await request(async () => {
       if (mode === "signup") {
         await signUpWithEmail(email, password);
         setMode("login");
@@ -99,6 +98,7 @@ export default function Login() {
         navigate("/dashboard");
       }
     });
+    setBusy(false);
   };
 
   const handleResend = async () => {
@@ -175,7 +175,8 @@ export default function Login() {
               <span>או</span>
               <span className="h-px flex-1 bg-border" />
             </div>
-            <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => request(signInWithGoogle)} className="w-full">
+            {/* This does not lock the form: Firebase notices a closed window only many seconds later. */}
+            <Button type="button" variant="outline" size="lg" onClick={() => request(signInWithGoogle)} className="w-full">
               התחברות עם Google
             </Button>
           </>

@@ -185,6 +185,23 @@ describe('what the server refuses', () => {
   });
 });
 
+test('a Google window that was left open does not lock the form: Firebase reports a closed one only seconds later', async () => {
+  auth.signInWithGoogle.mockReturnValue(new Promise(() => {}));
+  await renderLogin();
+  await click(byText('Google'));
+  expect(submitButton().disabled).toBe(false);
+  await fillAndSubmit();
+  expect(auth.signInWithEmail).toHaveBeenCalledTimes(1);
+});
+
+test('another use of the form starts in its first field', async () => {
+  await renderLogin();
+  for (const name of ['שכחתי סיסמה', 'להתחברות', 'להרשמה']) {
+    await click(byText(name));
+    expect(document.activeElement.id).toBe('login-email');
+  }
+});
+
 describe('signing up', () => {
   test('creates the account, then goes back to signing in and says to look for the email', async () => {
     await renderLogin();

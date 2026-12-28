@@ -23,6 +23,8 @@ export function useReturnFocus(onOpenAutoFocus) {
     },
     onCloseAutoFocus: (event) => {
       event.preventDefault()
+      // A page that was opened from the dialog has taken the focus already.
+      if (document.activeElement && document.activeElement !== document.body) return
       const opener = openerRef.current
       const target = opener?.isConnected ? opener : document.querySelector('main')
       target?.focus()

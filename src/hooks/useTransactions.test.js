@@ -19,7 +19,7 @@ jest.mock('firebase/firestore', () => ({
   where: jest.fn(),
   query: jest.fn(),
   onSnapshot: jest.fn(),
-  getDocs: jest.fn(),
+  getDocsFromServer: jest.fn(),
   doc: jest.fn(),
   addDoc: jest.fn(),
   updateDoc: jest.fn(),
@@ -358,7 +358,7 @@ describe('deleteTransaction', () => {
 
 describe('merchant category helpers', () => {
   test('loadMerchantCategoryMap builds a map from complete documents only', async () => {
-    fs.getDocs.mockResolvedValue({
+    fs.getDocsFromServer.mockResolvedValue({
       forEach: (fn) =>
         [
           { merchantNormalized: 'a', category: 'A' },
@@ -370,10 +370,10 @@ describe('merchant category helpers', () => {
     expect([...map]).toEqual([['a', 'A']]);
   });
 
-  test('loadMerchantCategoryMap returns an empty map when the read fails', async () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
-    fs.getDocs.mockRejectedValue(new Error('denied'));
-    expect((await loadMerchantCategoryMap('u1')).size).toBe(0);
+  // Taking it for "none" would import with the categories of the file, over the ones the user corrected.
+  test('loadMerchantCategoryMap asks the server and fails when it cannot be reached', async () => {
+    fs.getDocsFromServer.mockRejectedValue(new Error('unavailable'));
+    await expect(loadMerchantCategoryMap('u1')).rejects.toThrow('unavailable');
   });
 
   test('saveMerchantCategory ignores empty input and swallows write errors', async () => {

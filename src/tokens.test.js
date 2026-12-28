@@ -36,7 +36,6 @@ describe('design token contrast', () => {
     ['primary', 'muted'],
     ['income', 'card'],
     ['income', 'canvas'],
-    ['income', 'income-soft'],
     ['expense', 'card'],
     ['expense', 'muted'],
     ['danger', 'card'],

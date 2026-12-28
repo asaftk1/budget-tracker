@@ -65,8 +65,9 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {/* Always rendered: screen readers only announce changes inside a region they already know. */}
-      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-above-bar z-40 flex flex-col items-center gap-2 md:bottom-4">
+      {/* Always rendered: screen readers only announce changes inside a region they already know. A role alone
+          would be hidden from them while a dialog is open; what has aria-live is not. */}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-above-bar z-40 flex flex-col items-center gap-2 md:bottom-4">
         {toasts.map((toast) => (
           <div key={toast.id} className="pointer-events-auto flex min-h-touch max-w-full items-center gap-4 rounded-control bg-foreground px-4 text-sm text-white shadow-lg">
             <span className="min-w-0 py-2">{toast.message}</span>

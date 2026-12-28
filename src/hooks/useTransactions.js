@@ -10,7 +10,7 @@ import {
   updateDoc,
   setDoc,
   writeBatch,
-  getDocs,
+  getDocsFromServer,
   query,
   where,
 } from 'firebase/firestore';
@@ -25,20 +25,17 @@ import { getAgorot, toAgorot, fromAgorot } from '../lib/money';
 import { transactionName } from '../lib/transactions';
 import { categoryKey, cleanCategoryName, hasCategory, resolveCategory } from '../lib/categories';
 
-// Map<normalizedMerchant, category> of the user's saved merchant categories.
+// Map<normalizedMerchant, category> of the user's saved merchant categories. It fails when the server cannot
+// be reached: an empty map would import a statement over the categories the user has corrected.
 export const loadMerchantCategoryMap = async (uid) => {
   const map = new Map();
-  try {
-    const snap = await getDocs(query(collection(db, 'merchantCategories'), where('uid', '==', uid)));
-    snap.forEach((d) => {
-      const data = d.data();
-      if (data?.merchantNormalized && data?.category) {
-        map.set(data.merchantNormalized, data.category);
-      }
-    });
-  } catch (e) {
-    console.warn('Failed to load merchant-category map', e);
-  }
+  const snap = await getDocsFromServer(query(collection(db, 'merchantCategories'), where('uid', '==', uid)));
+  snap.forEach((d) => {
+    const data = d.data();
+    if (data?.merchantNormalized && data?.category) {
+      map.set(data.merchantNormalized, data.category);
+    }
+  });
   return map;
 };
 

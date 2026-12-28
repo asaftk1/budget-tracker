@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, getDocs, query, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { Plus, Trash2 } from 'lucide-react';
 import { db } from '../firebase';
@@ -24,7 +24,6 @@ export default function CategoriesPage() {
   const { transactions, categoryDocs, loading, error } = useData();
   const showToast = useToast();
   const [newCategory, setNewCategory] = useState('');
-  const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleteError, setDeleteError] = useState('');
@@ -39,27 +38,23 @@ export default function CategoriesPage() {
   const addCategory = async (event) => {
     event.preventDefault();
     const name = cleanCategoryName(newCategory);
-    if (!name || !user || adding) return;
+    if (!name || !user) return;
+    if (hasCategory(categoryDocs.map((category) => category.name), name)) {
+      setAddError('הקטגוריה כבר קיימת');
+      return;
+    }
 
+    // The new category is in the list at once, also without a connection, so the field is free at once too.
     setAddError('');
-    setAdding(true);
+    setNewCategory('');
     try {
-      // Read the user's categories and compare case-insensitively; Firestore cannot do that itself.
-      const snapshot = await getDocs(query(collection(db, 'categories'), where('uid', '==', user.uid)));
-      if (hasCategory(snapshot.docs.map((d) => d.data().name), name)) {
-        setAddError('הקטגוריה כבר קיימת');
-        return;
-      }
-
       await addDoc(collection(db, 'categories'), { name, uid: user.uid });
-      setNewCategory('');
       showToast({ message: <>נוספה קטגוריה: <Bidi>{name}</Bidi></> });
     } catch (e) {
-      // The typed name stays in the field so the user can retry.
       console.error('Failed to add category', e);
       setAddError('הוספת הקטגוריה נכשלה. נסה/י שוב.');
-    } finally {
-      setAdding(false);
+      // The name comes back to be tried again, unless another one was typed meanwhile.
+      setNewCategory((typed) => typed || name);
     }
   };
 
@@ -88,7 +83,8 @@ export default function CategoriesPage() {
               aria-label="שם קטגוריה חדשה"
               autoComplete="off"
             />
-            <Button type="submit" disabled={adding} className="shrink-0"><Plus size={18} aria-hidden="true" />הוספה</Button>
+            {/* Without the saved categories it cannot be told whether the name is a new one. */}
+            <Button type="submit" disabled={loading || Boolean(error)} className="shrink-0"><Plus size={18} aria-hidden="true" />הוספה</Button>
           </div>
           {addError && <p role="alert" className="mt-2 text-sm text-danger">{addError}</p>}
         </form>

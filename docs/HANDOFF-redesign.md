@@ -74,7 +74,7 @@ section wins). The user approved the direction and the decisions here.
 
 - `src/index.css` holds the values (colours, radii, card and section spacing, hero size) and
   `tailwind.config.js` names them: `text-title`, `text-section`, `text-hero`, `text-xs` (the 13px label size),
-  `p-card`, `space-y-section`, `size-touch`/`h-touch` (44px), `bg-income-soft`, `bg-danger-soft`,
+  `p-card`, `space-y-section`, `size-touch`/`h-touch` (44px), `bg-danger-soft`,
   `text-warning`, `bg-warning-soft`, `bg-de-emphasis`. `src/tokens.test.js` fails if a pair drops below AA.
 - `CHART_COLORS` in `src/constants.js` has the category colours and repeats two token values, because the chart
   library needs plain hex.
@@ -197,6 +197,8 @@ each with a test:
   connection. Closing it does not stop the import; the outcome then comes as a message.
 - `lib/importStatement.js` turns the workbook into documents. **The ids must not change** (a test pins them), or a
   statement that is already saved would come in twice.
+- Without a connection nothing is imported: the categories the user corrected could not be read, and the file would
+  be written over them.
 - A file with nothing in it for the chosen card is read once more as the other card, to say "you chose Max, but this
   looks like an Isracard statement".
 - **The same file again** writes the same documents: nothing is doubled, but amounts and dates that were edited go

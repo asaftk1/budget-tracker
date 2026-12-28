@@ -49,7 +49,7 @@ module.exports = {
           DEFAULT: token("muted"),
           foreground: token("muted-foreground"),
         },
-        income: { DEFAULT: token("income"), soft: token("income-soft") },
+        income: token("income"),
         expense: token("expense"),
         danger: {
           DEFAULT: token("danger"),
